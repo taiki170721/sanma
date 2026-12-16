@@ -36,7 +36,7 @@ function Room(id) {
   function view(tok) {
     if (!S) return { lobby: 1, n: R.toks.length, host: R.toks[0] === tok, joined: R.toks.includes(tok), names: R.toks.map((t, i) => R.names[t] || '席' + (i + 1)) };
     const me = S.seats.indexOf(tok), end = S.phase === 'end' || S.phase === 'over';
-    const v = { names: S.seats.map((_, i) => nm(i)), me, seats: S.seats.map(s => s === CPU ? 1 : 0), pts: S.pts, k: S.k, dealer: S.dealer, melds: S.melds, disc: S.disc, riichi: S.riichi, pot: S.pot, ind: S.ind, turn: S.turn, phase: S.phase, last: S.last, wait: S.wait, msg: S.msg, res: S.res, wallN: S.wallN, host: R.toks[0] === tok };
+    const v = { honba: S.honba, names: S.seats.map((_, i) => nm(i)), me, seats: S.seats.map(s => s === CPU ? 1 : 0), pts: S.pts, k: S.k, dealer: S.dealer, melds: S.melds, disc: S.disc, riichi: S.riichi, pot: S.pot, ind: S.ind, turn: S.turn, phase: S.phase, last: S.last, wait: S.wait, msg: S.msg, res: S.res, wallN: S.wallN, host: R.toks[0] === tok };
     v.hands = S.hands.map((h, i) => (i === me || end) ? h : h.length);
     if (S.showUra) v.ura = S.ura;
     if (me >= 0 && S.phase === 'discard' && S.turn === me && canR(me)) {
@@ -50,7 +50,7 @@ function Room(id) {
 
   function startGame() {
     const seats = R.toks.slice(0, 3); while (seats.length < 3) seats.push(CPU);
-    S = { seats, pts: [35000, 35000, 35000], k: 0, pot: 0 }; startKyoku();
+    S = { seats, pts: [35000, 35000, 35000], k: 0, pot: 0, honba: 0 }; startKyoku();
   }
   function startKyoku() {
     W = []; for (let t = 1; t <= 9; t++) for (let i = 0; i < 12; i++) W.push(t);
@@ -58,7 +58,7 @@ function Room(id) {
     S.ind = W.pop(); S.ura = W.pop(); S.showUra = false;
     S.dealer = S.k % 3; S.hands = [0, 1, 2].map(() => W.splice(0, 13).sort(cmp));
     S.melds = [[], [], []]; S.disc = [[], [], []]; S.riichi = [false, false, false];
-    S.res = ''; S.wait = []; S.last = null; S.turn = S.dealer; S.msg = `東${S.k + 1}局　親は${nm(S.dealer)}`; S.ippatsu = [false, false, false]; S.called = false;
+    S.res = ''; S.wait = []; S.last = null; S.turn = S.dealer; S.msg = `東${S.k + 1}局${S.honba ? '　' + S.honba + '本場' : ''}　親は${nm(S.dealer)}`; S.ippatsu = [false, false, false]; S.called = false;
     drawFor();
   }
   function drawFor() {
@@ -153,11 +153,13 @@ function Room(id) {
       base = han >= 13 ? 32000 : han >= 11 ? 24000 : han >= 8 ? 16000 : han >= 6 ? 12000 : 8000;
     }
     if (seat === S.dealer) base *= 1.5;
-    if (kind === 'ron') S.pts[S.last.from] -= base; else for (let o = 0; o < 3; o++) if (o !== seat) S.pts[o] -= base / 2;
-    S.pts[seat] += base + S.pot; const potGot = S.pot; S.pot = 0;
+    const bonus = S.honba * 200, ren = seat === S.dealer;
+    if (kind === 'ron') S.pts[S.last.from] -= base + bonus; else for (let o = 0; o < 3; o++) if (o !== seat) S.pts[o] -= (base + bonus) / 2;
+    S.pts[seat] += base + bonus + S.pot; const potGot = S.pot; S.pot = 0;
     S.showUra = S.riichi[seat]; S.phase = 'end'; S.wait = [];
-    S.res = `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${base}点${potGot ? `（供託${potGot}点を獲得）` : ''}`;
-    R.pub(); setTimeout(() => next(true), 8000);
+    S.res = `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${base}点${bonus ? `＋${S.honba}本場${bonus}点` : ''}${ren ? '　親の連荘' : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}`;
+    if (ren) S.honba++; else S.honba = 0;
+    R.pub(); setTimeout(() => next(!ren), 8000);
   }
   function chombo(seat) {
     clearTimeout(timer); const d = seat === S.dealer;
