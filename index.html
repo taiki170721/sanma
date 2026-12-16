@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>索子三麻</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+:root{--bg:#e9e3d2;--tx:#262018;--mute:#6a5d4b;--panel:#f6f1e3;--felt:#1c5a3f;--felt2:#0f3a29;--rail:#3b2a1d;--gold:#cfa95a;--tile:#f6f0dc;--grn:#1d7a4a;--red:#b3262e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15110d;--tx:#eadfc8;--mute:#a89880;--panel:#241b14}}
+:root[data-theme="dark"]{--bg:#15110d;--tx:#eadfc8;--mute:#a89880;--panel:#241b14}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;line-height:1.5}
+main{max-width:860px;margin:0 auto;padding:12px 10px 28px}
+h1{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;font-size:1.3rem;margin:0 0 8px}
+.felt{background:radial-gradient(ellipse at 50% 45%,var(--felt),var(--felt2) 80%);border:9px solid var(--rail);border-radius:26px;box-shadow:inset 0 0 0 2px var(--gold);padding:12px 8px;color:#f0ead6}
+.opps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.pl{flex:1 1 250px;max-width:400px;background:rgba(0,0,0,.2);border-radius:12px;padding:6px 8px;border:2px solid transparent}
+.pl.on{border-color:var(--gold)}
+.nm{font-weight:700;font-size:.85rem;display:flex;justify-content:space-between}
+.row{display:flex;flex-wrap:wrap;gap:2px;margin:3px 0;min-height:30px;align-items:flex-end}
+.tl{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:34px;height:48px;border-radius:5px;background:var(--tile);color:var(--grn);border:0;padding:0;font-family:"Shippori Mincho B1",serif;line-height:1;box-shadow:0 2px 0 #b9ae8e,0 2px 4px rgba(0,0,0,.4)}
+.tl b{font-size:1.25rem}.tl i{font-style:normal;font-size:.7rem;color:var(--red)}
+.sm .tl{width:22px;height:31px}.sm .tl b{font-size:.85rem}.sm .tl i{font-size:.55rem}
+.tl.bk{background:repeating-linear-gradient(45deg,#2c8b5c 0 3px,#237a4e 3px 6px);box-shadow:0 2px 0 #0e3a26}
+button.tl{cursor:pointer}button.tl:hover{transform:translateY(-4px)}
+.tl.new{margin-left:12px}
+.mid{text-align:center;margin:10px 0}
+#msg{min-height:1.5em;font-size:.95rem}
+#res{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:1.15rem;color:var(--gold);min-height:1.4em}
+.mine{background:rgba(0,0,0,.25);border-radius:14px;padding:8px;border:2px solid transparent}
+.mine.on{border-color:var(--gold)}
+.mine .row{min-height:48px}
+#btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;justify-content:center}
+.b{font:inherit;font-weight:700;padding:11px 20px;border-radius:10px;border:2px solid var(--rail);background:var(--panel);color:var(--tx);cursor:pointer}
+.b.win{background:var(--red);border-color:#7d1a20;color:#fff}
+.b.go{background:var(--rail);color:#f7ecd2}
+.b:focus-visible,.tl:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.note{font-size:.8rem;color:var(--mute);margin:8px 2px 0}
+.lobby{text-align:center;padding:26px 10px}
+.lobby p{max-width:34em;margin:6px auto}
+table{margin:10px auto;border-collapse:collapse}td{padding:4px 14px;border-bottom:1px solid rgba(255,255,255,.2)}
+@media (max-width:520px){.tl{width:29px;height:42px}.tl b{font-size:1.05rem}.tl.new{margin-left:8px}}
+.tl{display:inline-block;width:34px;height:49px;line-height:0;overflow:hidden}
+.tl svg{display:block;width:100%;height:100%}
+.sm .tl{width:25px;height:36px}
+@media (max-width:520px){.tl{width:29px;height:42px}.sm .tl{width:23px;height:33px}}
+.namebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:.9rem}
+.namebar input{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--mute);background:var(--panel);color:var(--tx);width:11em}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>索子三麻</h1>
+<div class="namebar"><label for="nm">あなたの名前</label><input id="nm" maxlength="12" placeholder="名前を入力"><button class="b" id="nmb" type="button" style="padding:6px 14px">変更</button></div>
+<div class="felt" id="app"></div>
+<div class="note" id="foot"></div>
+<details style="margin-top:12px;background:var(--panel);border:2px solid var(--rail);border-radius:12px;padding:10px 14px" open><summary style="cursor:pointer;font-weight:700">ルール</summary>
+<ul style="margin:8px 0 0;padding-left:1.2em;font-size:.9rem">
+<li><b>牌</b>：索子の1〜9を各12枚、計108枚。3人に13枚ずつ配り、王牌12枚とドラ表示牌・裏ドラ表示牌は引けません。牌が尽きたら流局で、罰符はなく、供託は次の局に持ち越します。</li>
+<li><b>進行</b>：東風3局（親は席順で交代、連荘なし）。持ち点35000点で、とびなしです。</li>
+<li><b>鳴き</b>：ポンのみ。チー、カンはありません。他家が切ったとき、ポンかロンができる人だけが、ポン、パス、ロンを選びます。時間制限はありません。</li>
+<li><b>リーチ</b>：門前で、切ると聴牌になる牌があるとき、1000点を出して宣言できます。以後は引いた牌を切るだけで、和了のときは裏ドラが付きます。出した1000点は和了者が受け取ります。</li>
+<li><b>ドラ</b>：表示牌の次の数字がドラで、1枚ごとに1翻です。</li>
+<li><b>点数</b>：清一色が必ず付き、門前6翻、副露5翻。リーチ1翻、門前ツモ1翻、ドラと裏ドラ1枚ごとに1翻。5翻で満貫8000点、6〜7翻で跳満12000点、8〜10翻で倍満16000点、11〜12翻で三倍満24000点、13翻以上で32000点（親は1.5倍）。ロンは放銃者が全額、ツモは他の2人が折半します。フリテンはありません。</li>
+<li><b>和了ボタン</b>：いつでも押せますが、和了していないのに押すとチョンボで役満罰符です。子は32000点（2人に16000点ずつ）、親は48000点（2人に24000点ずつ）を払い、その局はやり直しです。</li>
+<li><b>役</b>：七対子（2翻。同じ牌の対子2組は不可）と一発（リーチ後、自分の次の打牌までにポンや和了がなかったとき1翻）があります。</li>
+<li><b>役満</b>（子32000点、親48000点。複数成立すると重なります。役満のときはリーチやドラの翻は数えません）：緑一色（2・3・4・6・8のみ。發は不要）、清老頭（1と9のみ）、九蓮宝燈、純正九蓮宝燈（ダブル役満）、四暗刻（ツモのみ。ポンがあると不可）、四暗刻単騎（ダブル役満。ロンも可）、天和、地和。</li>
+<li><b>ないもの</b>：カン（四槓子）、人和、ノーテン罰符、符の計算。字牌・萬子・筒子がないので、それらを使う役満もありません。</li>
+</ul></details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let V = null, rmode = false;
+const q = new URLSearchParams(location.search);
+let room = (q.get('room') || '').replace(/[^a-z0-9]/g, '');
+if (!room) { room = Math.random().toString(36).slice(2, 7); history.replaceState(null, '', '?room=' + room); }
+let tok = null; try { tok = localStorage.getItem('tok'); } catch (e) { }
+if (!tok) { tok = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); try { localStorage.setItem('tok', tok); } catch (e) { } }
+
+function connect() {
+  const es = new EventSource(`/events?room=${room}&tok=${tok}`);
+  es.onmessage = e => { V = JSON.parse(e.data); render(); };
+  es.onopen = () => sendName();
+  es.onerror = () => { $('foot').textContent = '接続が切れました。自動でつなぎ直します…'; };
+}
+const send = a => fetch('/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room, tok, a }) }).catch(() => { });
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CL = { G: ['#1f7a4c', '#0b3b24'], B: ['#2a5aa8', '#12305c'], R: ['#c0392b', '#701c14'] };
+const stk = (x, y, h, k) => `<rect x="${x - 2.6}" y="${y - h / 2}" width="5.2" height="${h}" rx="2.4" fill="${CL[k][0]}" stroke="${CL[k][1]}" stroke-width=".8"/><path d="M${x - 2.6} ${y}h5.2" stroke="#f6f0dc" stroke-width=".9" opacity=".85"/>`;
+const row = (xs, y, h, ks) => xs.map((x, i) => [x, y, h, ks[i] || ks[0]]);
+const LAY = {
+  2: [[20, 13, 15, 'G'], [20, 31, 15, 'B']],
+  3: [[20, 12, 15, 'G'], [12, 31, 15, 'B'], [28, 31, 15, 'B']],
+  4: [[12, 13, 15, 'G'], [28, 13, 15, 'B'], [12, 31, 15, 'B'], [28, 31, 15, 'G']],
+  5: [[11, 12, 14, 'G'], [29, 12, 14, 'B'], [11, 32, 14, 'B'], [29, 32, 14, 'G'], [20, 22, 14, 'R']],
+  6: [...row([11, 20, 29], 13, 15, ['G']), ...row([11, 20, 29], 31, 15, ['G'])],
+  7: [[20, 8, 11, 'R'], ...row([11, 20, 29], 21, 11, ['G']), ...row([11, 20, 29], 34, 11, ['B'])],
+  8: [...row([8.5, 16.2, 23.8, 31.5], 13, 15, ['G']), ...row([8.5, 16.2, 23.8, 31.5], 31, 15, ['G'])],
+  9: [9, 22, 35].flatMap(y => row([11, 20, 29], y, 11, ['G', 'R', 'B']))
+};
+const BIRD = '<g transform="rotate(-38 20 24)"><ellipse cx="20" cy="35" rx="4" ry="8" fill="#2a5aa8"/></g><g transform="rotate(38 20 24)"><ellipse cx="20" cy="35" rx="4" ry="8" fill="#2a5aa8"/></g><ellipse cx="20" cy="35" rx="4" ry="8" fill="#c0392b"/><ellipse cx="20" cy="23" rx="8" ry="8" fill="#1f7a4c" stroke="#0b3b24" stroke-width=".8"/><circle cx="20" cy="13" r="5" fill="#1f7a4c" stroke="#0b3b24" stroke-width=".8"/><path d="M20 8l-2-4M20 8v-5M20 8l2-4" stroke="#c0392b" stroke-width="1.2" stroke-linecap="round"/><path d="M24 12.5l5 1.2-5 1.3z" fill="#d89a1d"/><circle cx="21.5" cy="12" r="1.2" fill="#fff"/><path d="M15 24q5 6 10 0" stroke="#f6f0dc" stroke-width="1" fill="none"/>';
+const ART = {};
+const svg = n => ART[n] || (ART[n] = `<svg viewBox="0 0 40 58" aria-hidden="true">${n === 1 ? BIRD : LAY[n].map(a => stk(...a)).join('')}<text x="20" y="54" text-anchor="middle" font-size="14" font-weight="800" fill="#1d4d33" font-family="Shippori Mincho B1,serif">${n}</text></svg>`);
+const tile = t => `<span class="tl">${svg(t)}</span>`;
+const btn = (t, dis, nw) => `<button class="tl${nw ? ' new' : ''}" data-a="d" data-t="${t}" ${dis ? 'disabled style="opacity:.35;cursor:default"' : ''} aria-label="${t}索を切る">${svg(t)}</button>`;
+const back = '<span class="tl bk"></span>';
+
+function render() {
+  const A = $('app');
+  if (!V) { A.innerHTML = '<div class="lobby"><p>接続中…</p></div>'; return; }
+  if (V.lobby) {
+    A.innerHTML = `<div class="lobby"><h1>索子三麻</h1><p>このURLをLINEで友だちに送ってください。</p><p><input id="lk" readonly value="${location.href}" style="width:100%;max-width:380px;padding:8px;border-radius:8px;border:1px solid #999"></p><p>いま ${V.n} 人が参加中：${V.names.map(esc).join('、')}。空席はCPUが入ります。</p>${V.host ? '<button class="b go" data-a="start">対局開始</button>' : '<p>ホスト（最初に入った人）が開始するのを待っています…</p>'}</div>`;
+    return;
+  }
+  const me = V.me, sp = me < 0, m = sp ? 0 : me, end = V.phase === 'end' || V.phase === 'over';
+  if (!(V.rt && V.rt.length)) rmode = false;
+  const oth = [(m + 1) % 3, (m + 2) % 3];
+  const label = s => `${esc(V.names[s])}${s === V.dealer ? '（親）' : ''}${s === me ? '　あなた' : ''}${V.riichi[s] ? '　リーチ' : ''}`;
+  const meld = s => V.melds[s].map(t => tile(t) + tile(t) + tile(t)).join('');
+  const hand = s => Array.isArray(V.hands[s]) ? V.hands[s] : null;
+  const opp = s => { const h = hand(s); return `<div class="pl ${V.turn === s && V.phase === 'discard' ? 'on' : ''}"><div class="nm"><span>${label(s)}</span><span>${V.pts[s]}</span></div><div class="row sm">${h ? h.map(tile).join('') : back.repeat(V.hands[s])}${meld(s)}</div><div class="row sm">${V.disc[s].map(tile).join('')}</div></div>`; };
+  let h = '<div class="opps">' + oth.map(opp).join('') + '</div>';
+  h += `<div class="mid"><div id="res">${V.res || ''}</div><div id="msg">${V.msg || ''}</div><div class="row sm" style="justify-content:center;align-items:center;gap:6px;color:#cfe3d4;font-size:.8rem">ドラ表示牌 ${tile(V.ind)}${V.ura != null ? '　裏ドラ表示牌 ' + tile(V.ura) : ''}</div><div class="note" style="color:#cfe3d4">東${Math.min(V.k + 1, 3)}局　残り${Math.max(V.wallN || 0, 0)}枚　供託 ${V.pot}点</div></div>`;
+  if (V.phase === 'over') {
+    const o = [0, 1, 2].sort((a, b) => V.pts[b] - V.pts[a]);
+    h += `<div class="lobby"><h1>終局</h1><table>${o.map((s, i) => `<tr><td>${i + 1}位</td><td>${label(s)}</td><td>${V.pts[s]}</td></tr>`).join('')}</table>${V.host ? '<button class="b go" data-a="start">もう一度</button>' : ''}</div>`;
+  } else {
+    const hd = hand(m) || [], myTurn = !sp && V.phase === 'discard' && V.turn === m, odd = hd.length % 3 === 2;
+    h += `<div class="mine ${myTurn ? 'on' : ''}"><div class="nm"><span>${label(m)}</span><span>${V.pts[m]}</span></div><div class="row sm">${V.disc[m].map(tile).join('')}</div><div class="row">${hd.map((t, i) => {
+      const last = i === hd.length - 1, nw = odd && last && (V.turn === m || end);
+      if (!myTurn) return nw ? tile(t).replace('class="tl', 'class="tl new') : tile(t);
+      const dis = V.riichi[m] ? !last : rmode ? !(V.rt || []).includes(t) : false;
+      return btn(t, dis, nw);
+    }).join('')}${meld(m)}</div></div>`;
+    if (!sp) {
+      h += '<div id="btns">';
+      if (V.wait.includes(m)) { if (!V.riichi[m] && V.hands[m].filter(x => x === V.last.t).length >= 2) h += '<button class="b" data-a="pon">ポン</button>'; h += '<button class="b" data-a="pass">パス</button>'; }
+      if (V.rt && V.rt.length) h += `<button class="b go" data-a="rmode">${rmode ? 'リーチ取消' : 'リーチ'}</button>`;
+      if (!end) h += '<button class="b win" data-a="win">和了</button>';
+      h += '</div>';
+      if (rmode) h += '<div class="note" style="text-align:center">切る牌を選ぶとリーチになります（光っている牌だけ選べます）。</div>';
+    }
+  }
+  A.innerHTML = h;
+  $('foot').textContent = sp ? '観戦中です。' : '';
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a;
+  if (a === 'rmode') { rmode = !rmode; render(); }
+  else if (a === 'd') { send(rmode ? { a: 'd', t: +b.dataset.t, r: 1 } : { a: 'd', t: +b.dataset.t }); rmode = false; }
+  else send({ a });
+});
+const nmIn = $('nm'); try { nmIn.value = localStorage.getItem('nm') || ''; } catch (e) { }
+function sendName() { const n = nmIn.value.trim().slice(0, 12); try { localStorage.setItem('nm', n); } catch (e) { } send({ a: 'name', n }); }
+nmIn.addEventListener('change', sendName); $('nmb').addEventListener('click', sendName);
+nmIn.addEventListener('keydown', e => { if (e.key === 'Enter') sendName(); });
+render(); connect();
+
+</script>
+</body>
+</html>
