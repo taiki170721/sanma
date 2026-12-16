@@ -24,12 +24,28 @@ function pick(h) {
   h.forEach(t => { const s = c[t + 1] * 2 + c[t] + c[t + 2] + (c[t - 1] || 0) * .5 + (c[t + 3] || 0) * .5 + Math.random() * .4; if (s < b) { b = s; bt = t; } });
   return bt;
 }
+// 副露を除いた k 面子＋雀頭の全分解（s=順子, t=刻子）
+function decomp(c, k) {
+  const res = [], seen = new Set(), st = [];
+  const rec = (pair, i) => {
+    while (i <= 9 && !c[i]) i++;
+    if (i > 9) {
+      const key = pair + ':' + st.map(x => x.k + x.t).sort().join(',');
+      if (!seen.has(key)) { seen.add(key); res.push({ pair, sets: st.slice() }); }
+      return;
+    }
+    if (c[i] >= 3) { c[i] -= 3; st.push({ k: 't', t: i }); rec(pair, i); st.pop(); c[i] += 3; }
+    if (i <= 7 && c[i + 1] > 0 && c[i + 2] > 0) { c[i]--; c[i + 1]--; c[i + 2]--; st.push({ k: 's', t: i }); rec(pair, i); st.pop(); c[i]++; c[i + 1]++; c[i + 2]++; }
+  };
+  for (let p = 1; p <= 9; p++) if (c[p] >= 2) { c[p] -= 2; rec(p, 1); c[p] += 2; }
+  return res.filter(d => d.sets.length === k);
+}
 const cnt = (arr, t) => arr.filter(x => x === t).length;
 const arr = (n, f) => Array.from({ length: n }, f);
 
 // ---------- 部屋 ----------
 function Room(id) {
-  const R = { id, cl: new Map(), toks: [], names: {}, opt: { n: 3, g: 'e', f: 0 }, t: Date.now() };
+  const R = { id, cl: new Map(), toks: [], names: {}, opt: { n: 3, g: 'h', f: 1 }, t: Date.now() };
   let S = null, W = [], D = [], claims = {};
   const nm = s => R.names[S.seats[s]] || (S.seats[s] === CPU ? 'CPU' + (s + 1) : '席' + (s + 1));
   const mz = s => S.melds[s].every(m => m.k === 'ankan');
@@ -40,8 +56,9 @@ function Room(id) {
     const h = S.hands[s]; if (!win(h.concat(t))) return false; if (!S.opt.f) return true;
     return !S.missed[s] && !waits(h).some(x => S.dh[s].includes(x));
   };
-  const canPon = (s, t) => !S.riichi[s] && cnt(S.hands[s], t) >= 2;
-  const canKan = (s, t) => !S.riichi[s] && cnt(S.hands[s], t) >= 3 && kanOk();
+  const claimOk = () => W.length > 0 && !S.last.kk;
+  const canPon = (s, t) => claimOk() && !S.riichi[s] && cnt(S.hands[s], t) >= 2;
+  const canKan = (s, t) => claimOk() && !S.riichi[s] && cnt(S.hands[s], t) >= 3 && kanOk();
   const kanList = s => {
     if (!kanOk()) return []; const h = S.hands[s];
     return [...new Set(h)].filter(t => {
@@ -54,7 +71,7 @@ function Room(id) {
   function view(tok) {
     if (!S) return { lobby: 1, n: R.toks.length, host: R.toks[0] === tok, joined: R.toks.includes(tok), names: R.toks.map((t, i) => R.names[t] || '席' + (i + 1)), opt: R.opt };
     const me = S.seats.indexOf(tok), end = S.phase === 'end' || S.phase === 'over';
-    const v = { opt: S.phase === 'over' ? R.opt : S.opt, n: S.n, total: S.total, honba: S.honba, names: S.seats.map((_, i) => nm(i)), me, seats: S.seats.map(s => s === CPU ? 1 : 0), pts: S.pts, k: S.k, dealer: S.dealer, melds: S.melds, disc: S.disc, riichi: S.riichi, pot: S.pot, ind: S.ind, turn: S.turn, phase: S.phase, last: S.last, wait: S.wait, msg: S.msg, res: S.res, wallN: S.wallN, host: R.toks[0] === tok };
+    const v = { opt: S.phase === 'over' ? R.opt : S.opt, n: S.n, total: S.total, honba: S.honba, names: S.seats.map((_, i) => nm(i)), me, seats: S.seats.map(s => s === CPU ? 1 : 0), pts: S.pts, k: S.k, dealer: S.dealer, melds: S.melds, disc: S.disc, riichi: S.riichi, rIdx: S.rIdx, pot: S.pot, ind: S.ind, turn: S.turn, phase: S.phase, last: S.last, wait: S.wait, msg: S.msg, res: S.res, wallN: S.wallN, host: R.toks[0] === tok };
     v.hands = S.hands.map((h, i) => (i === me || end) ? h : h.length);
     if (S.showUra) v.ura = D.slice(5, 6 + S.kans);
     if (me >= 0 && S.phase === 'discard' && S.turn === me) {
@@ -81,20 +98,20 @@ function Room(id) {
     D = W.splice(0, 14); S.ind = [D[0]]; S.kans = 0; S.showUra = false; // 王牌: 0-4ドラ表示 5-9裏 10-13嶺上
     S.dealer = S.k % n; S.hands = arr(n, () => W.splice(0, 13).sort(cmp));
     S.melds = arr(n, () => []); S.disc = arr(n, () => []); S.dh = arr(n, () => []);
-    S.riichi = Array(n).fill(false); S.ippatsu = Array(n).fill(false); S.missed = Array(n).fill(false); S.called = false;
+    S.riichi = Array(n).fill(false); S.dbl = Array(n).fill(false); S.rIdx = Array(n).fill(-1); S.ippatsu = Array(n).fill(false); S.missed = Array(n).fill(false); S.called = false; S.rinshan = false; S.drawn = false;
     S.res = ''; S.wait = []; S.last = null; S.turn = S.dealer;
     S.msg = `${S.k < n ? '東' : '南'}${S.k % n + 1}局${S.honba ? '　' + S.honba + '本場' : ''}　親は${nm(S.dealer)}`;
     drawFor();
   }
   function drawFor() {
     if (!W.length) { S.phase = 'end'; S.res = '流局（牌が尽きました）'; S.msg = ''; S.wallN = 0; R.pub(); setTimeout(() => next(true), 5000); return; }
-    S.hands[S.turn].push(W.pop()); S.wallN = W.length; S.phase = 'discard'; R.pub();
+    S.hands[S.turn].push(W.pop()); S.wallN = W.length; S.rinshan = false; S.drawn = true; S.phase = 'discard'; R.pub();
     if (S.seats[S.turn] === CPU) setTimeout(cpuTurn, 900);
   }
   function cpuTurn() {
     if (S.phase !== 'discard' || S.seats[S.turn] !== CPU) return;
     const s = S.turn, h = S.hands[s];
-    if (win(h)) return doWin(s, 'tsumo');
+    if (S.drawn && win(h)) return doWin(s, 'tsumo');
     if (S.riichi[s]) return discard(s, h[h.length - 1]);
     if (canR(s) && Math.random() < .6) {
       const c = [...new Set(h)].filter(t => tenpai(without(h, t)));
@@ -109,7 +126,7 @@ function Room(id) {
     if (rii && !(canR(seat) && tenpai(without(h, t)))) return;
     S.ippatsu[seat] = false; if (!S.riichi[seat]) S.missed[seat] = false;
     h.splice(i, 1); h.sort(cmp); S.disc[seat].push(t); S.dh[seat].push(t); S.last = { t, from: seat }; S.phase = 'claim'; claims = {}; S.wait = [];
-    if (rii) { S.riichi[seat] = true; S.ippatsu[seat] = true; S.pts[seat] -= 1000; S.pot += 1000; }
+    if (rii) { S.riichi[seat] = true; S.dbl[seat] = !S.called && S.disc[seat].length === 1; S.rIdx[seat] = S.disc[seat].length - 1; S.ippatsu[seat] = true; S.pts[seat] -= 1000; S.pot += 1000; }
     for (let s = 0; s < S.n; s++) {
       if (s === seat) continue;
       const ron = canRon(s, t);
@@ -123,6 +140,7 @@ function Room(id) {
   function claimAct(seat, a) {
     if (S.phase !== 'claim' || !S.wait.includes(seat)) return;
     const t = S.last.t;
+    if (S.last.kk && a !== 'pass') return;
     if (a === 'pon' && !canPon(seat, t)) return;
     if (a === 'kan' && !canKan(seat, t)) return;
     if (a === 'pass' && S.opt.f && canRon(seat, t)) S.missed[seat] = true; // 見逃し
@@ -131,18 +149,19 @@ function Room(id) {
   }
   function kanDraw(seat) { // 嶺上牌を引き、新ドラ表示牌をめくる
     S.called = true; S.ippatsu = S.ippatsu.map(() => false); S.wait = [];
-    const h = S.hands[seat]; h.sort(cmp); h.push(D[10 + S.kans]); S.kans++; S.ind.push(D[S.kans]);
+    const h = S.hands[seat]; h.sort(cmp); h.push(D[10 + S.kans]); S.rinshan = true; S.drawn = true; S.kans++; S.ind.push(D[S.kans]);
     S.turn = seat; S.phase = 'discard'; R.pub();
   }
   function resolve() {
     if (S.phase !== 'claim') return; const { t, from } = S.last;
+    if (S.last.kk) { S.wait = []; kanDraw(from); return; } // 槍槓されなかった加槓
     for (let k = 1; k < S.n; k++) {
       const s = (from + k) % S.n, a = claims[s];
       if (a === 'pon' || a === 'kan') {
         const h = S.hands[s]; for (let n = 0; n < (a === 'pon' ? 2 : 3); n++) h.splice(h.indexOf(t), 1);
         S.melds[s].push({ t, k: a === 'pon' ? 'pon' : 'minkan' }); S.disc[from].pop(); S.wait = [];
         if (a === 'kan') { S.msg = `${nm(s)}がカン`; kanDraw(s); return; }
-        S.turn = s; S.phase = 'discard'; S.called = true; S.ippatsu = S.ippatsu.map(() => false); S.msg = `${nm(s)}がポン`; R.pub(); return;
+        S.turn = s; S.phase = 'discard'; S.drawn = false; S.called = true; S.ippatsu = S.ippatsu.map(() => false); S.msg = `${nm(s)}がポン`; R.pub(); return;
       }
     }
     S.turn = (from + 1) % S.n; S.wait = []; drawFor();
@@ -150,16 +169,68 @@ function Room(id) {
   function kan(seat, t) { // 暗槓・加槓
     if (S.phase !== 'discard' || S.turn !== seat || !kanList(seat).includes(t)) return;
     const h = S.hands[seat];
-    if (cnt(h, t) === 4) { for (let i = 0; i < 4; i++) h.splice(h.indexOf(t), 1); S.melds[seat].push({ t, k: 'ankan' }); }
-    else { h.splice(h.indexOf(t), 1); S.melds[seat].find(m => m.k === 'pon' && m.t === t).k = 'kakan'; }
-    S.msg = `${nm(seat)}がカン（${t}索）`; kanDraw(seat);
+    S.msg = `${nm(seat)}がカン（${t}索）`;
+    if (cnt(h, t) === 4) { for (let i = 0; i < 4; i++) h.splice(h.indexOf(t), 1); S.melds[seat].push({ t, k: 'ankan' }); kanDraw(seat); }
+    else { h.splice(h.indexOf(t), 1); S.melds[seat].find(m => m.k === 'pon' && m.t === t).k = 'kakan'; chankan(seat, t); }
+  }
+  function chankan(seat, t) { // 加槓に対するロン（槍槓）の確認
+    S.phase = 'claim'; claims = {}; S.wait = []; S.last = { t, from: seat, kk: 1 };
+    for (let s = 0; s < S.n; s++) {
+      if (s === seat) continue;
+      const ron = canRon(s, t);
+      if (S.seats[s] === CPU) { if (ron) return doWin(s, 'ron'); claims[s] = 'pass'; }
+      else if (ron && R.cl.has(S.seats[s])) S.wait.push(s); else claims[s] = 'pass';
+    }
+    if (!S.wait.length) { kanDraw(seat); return; }
+    R.pub();
   }
   function winPress(seat) {
     const h = S.hands[seat];
-    if (S.phase === 'discard' && S.turn === seat && win(h)) doWin(seat, 'tsumo');
+    if (S.phase === 'discard' && S.turn === seat && S.drawn && win(h)) doWin(seat, 'tsumo');
     else if (S.phase === 'claim' && S.last.from !== seat && win(h.concat(S.last.t))) {
       if (canRon(seat, S.last.t)) doWin(seat, 'ron'); else { S.msg = `${nm(seat)}はフリテンのためロンできません`; R.pub(); }
     } else if (S.phase === 'discard' || S.phase === 'claim') chombo(seat);
+  }
+  function yakuOf(seat, kind, hand, ms, wt, menzen, c, all) { // 通常役（ドラ除く）。解釈が複数あるときは翻数最大のもの
+    let bestHan = -1, bestL = null;
+    const consider = L => { const h = L.reduce((a, y) => a + y[1], 0); if (h > bestHan) { bestHan = h; bestL = L; } };
+    const tan = all.every(t => t >= 2 && t <= 8) ? [['断幺九', 1]] : [];
+    const chin = [[menzen ? '清一色' : '清一色（副露）', menzen ? 6 : 5]];
+    if (menzen && hand.length === 14 && c.every(x => x === 0 || x === 2)) consider([['七対子', 2], ...chin, ...tan]);
+    const kans = ms.filter(m => m.k !== 'pon').length;
+    for (const Dc of decomp(c, 4 - ms.length)) {
+      const pls = [];
+      if (Dc.pair === wt) pls.push({ w: 'tanki' });
+      Dc.sets.forEach((x, i) => {
+        if (x.k === 't' && x.t === wt) pls.push({ w: 'shanpon', i });
+        if (x.k === 's' && wt >= x.t && wt <= x.t + 2) pls.push({ w: wt === x.t + 1 ? 'kanchan' : wt === x.t ? (x.t === 7 ? 'penchan' : 'ryanmen') : (x.t === 1 ? 'penchan' : 'ryanmen'), i });
+      });
+      for (const p of pls) {
+        const sets = Dc.sets.map((x, i) => ({ ...x, conc: !(kind === 'ron' && p.w === 'shanpon' && p.i === i) })).concat(ms.map(m => ({ k: 't', t: m.t, conc: m.k === 'ankan' })));
+        const seqs = sets.filter(x => x.k === 's'), L = [...chin, ...tan];
+        if (menzen && ms.length === 0 && seqs.length === 4 && p.w === 'ryanmen') L.push(['平和', 1]);
+        if (menzen) {
+          const m = {}; seqs.forEach(x => m[x.t] = (m[x.t] || 0) + 1);
+          const pk = Object.values(m).reduce((a, v) => a + (v >> 1), 0);
+          if (pk >= 2) L.push(['二盃口', 3]); else if (pk === 1) L.push(['一盃口', 1]);
+        }
+        if ([1, 4, 7].every(t => seqs.some(x => x.t === t))) L.push(['一気通貫', menzen ? 2 : 1]);
+        if (sets.every(x => x.k === 't')) L.push(['対々和', 2]);
+        if (sets.filter(x => x.k === 't' && x.conc).length === 3) L.push(['三暗刻', 2]);
+        if (kans === 3) L.push(['三槓子', 2]);
+        if (seqs.length && (Dc.pair === 1 || Dc.pair === 9) && sets.every(x => x.k === 't' ? (x.t === 1 || x.t === 9) : (x.t === 1 || x.t === 7))) L.push(['純全帯幺九', menzen ? 3 : 2]);
+        consider(L);
+      }
+    }
+    const L = bestL || [...chin, ...tan];
+    if (S.riichi[seat]) L.push(S.dbl[seat] ? ['ダブルリーチ', 2] : ['リーチ', 1]);
+    if (S.riichi[seat] && S.ippatsu[seat]) L.push(['一発', 1]);
+    if (kind === 'tsumo' && menzen) L.push(['門前ツモ', 1]);
+    if (kind === 'tsumo' && S.rinshan) L.push(['嶺上開花', 1]);
+    if (kind === 'tsumo' && !S.rinshan && !W.length) L.push(['海底摸月', 1]);
+    if (kind === 'ron' && S.last.kk) L.push(['槍槓', 1]);
+    if (kind === 'ron' && !S.last.kk && !W.length) L.push(['河底撈魚', 1]);
+    return L;
   }
   function doWin(seat, kind) {
     if (kind === 'ron') S.hands[seat].push(S.last.t);
@@ -190,11 +261,7 @@ function Room(id) {
     } else {
       const dc = ids => ids.reduce((a, i) => a + cnt(all, i % 9 + 1), 0);
       const dora = dc(S.ind), ura = S.riichi[seat] ? dc(D.slice(5, 6 + S.kans)) : 0;
-      parts.push(menzen ? '清一色 6翻' : '清一色（副露）5翻'); han = menzen ? 6 : 5;
-      if (menzen && hand.length === 14 && c.every(x => x === 0 || x === 2)) { han += 2; parts.push('七対子 2翻'); }
-      if (S.riichi[seat]) { han++; parts.push('リーチ 1翻'); }
-      if (S.riichi[seat] && S.ippatsu[seat]) { han++; parts.push('一発 1翻'); }
-      if (kind === 'tsumo' && menzen) { han++; parts.push('門前ツモ 1翻'); }
+      yakuOf(seat, kind, hand, ms, wt, menzen, c, all).forEach(y => { han += y[1]; parts.push(`${y[0]} ${y[1]}翻`); });
       if (dora) { han += dora; parts.push(`ドラ ${dora}翻`); }
       if (ura) { han += ura; parts.push(`裏ドラ ${ura}翻`); }
       base = han >= 13 ? 32000 : han >= 11 ? 24000 : han >= 8 ? 16000 : han >= 6 ? 12000 : 8000;
