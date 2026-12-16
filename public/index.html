@@ -61,7 +61,7 @@ table{margin:10px auto;border-collapse:collapse}td{padding:4px 14px;border-botto
 <details style="margin-top:12px;background:var(--panel);border:2px solid var(--rail);border-radius:12px;padding:10px 14px" open><summary style="cursor:pointer;font-weight:700">ルール</summary>
 <ul style="margin:8px 0 0;padding-left:1.2em;font-size:.9rem">
 <li><b>牌</b>：索子の1〜9を各12枚、計108枚。3人に13枚ずつ配り、王牌12枚とドラ表示牌・裏ドラ表示牌は引けません。牌が尽きたら流局で、罰符はなく、供託は次の局に持ち越します。</li>
-<li><b>進行</b>：東風3局（親は席順で交代、連荘なし）。持ち点35000点で、とびなしです。</li>
+<li><b>進行</b>：東風3局（親が和了したら連荘。親が和了できずに終わると、親は席順で交代）。連荘のたびに本場が1つ増え、1本場ごとに和了者が200点を余分にもらいます（ロンは放銃者、ツモは他の2人が折半）。子が和了すると本場は0に戻ります。流局では本場は増えません。持ち点35000点で、とびなしです。</li>
 <li><b>鳴き</b>：ポンのみ。チー、カンはありません。他家が切ったとき、ポンかロンができる人だけが、ポン、パス、ロンを選びます。時間制限はありません。</li>
 <li><b>リーチ</b>：門前で、切ると聴牌になる牌があるとき、1000点を出して宣言できます。以後は引いた牌を切るだけで、和了のときは裏ドラが付きます。出した1000点は和了者が受け取ります。</li>
 <li><b>ドラ</b>：表示牌の次の数字がドラで、1枚ごとに1翻です。</li>
@@ -125,7 +125,7 @@ function render() {
   const hand = s => Array.isArray(V.hands[s]) ? V.hands[s] : null;
   const opp = s => { const h = hand(s); return `<div class="pl ${V.turn === s && V.phase === 'discard' ? 'on' : ''}"><div class="nm"><span>${label(s)}</span><span>${V.pts[s]}</span></div><div class="row sm">${h ? h.map(tile).join('') : back.repeat(V.hands[s])}${meld(s)}</div><div class="row sm">${V.disc[s].map(tile).join('')}</div></div>`; };
   let h = '<div class="opps">' + oth.map(opp).join('') + '</div>';
-  h += `<div class="mid"><div id="res">${V.res || ''}</div><div id="msg">${V.msg || ''}</div><div class="row sm" style="justify-content:center;align-items:center;gap:6px;color:#cfe3d4;font-size:.8rem">ドラ表示牌 ${tile(V.ind)}${V.ura != null ? '　裏ドラ表示牌 ' + tile(V.ura) : ''}</div><div class="note" style="color:#cfe3d4">東${Math.min(V.k + 1, 3)}局　残り${Math.max(V.wallN || 0, 0)}枚　供託 ${V.pot}点</div></div>`;
+  h += `<div class="mid"><div id="res">${V.res || ''}</div><div id="msg">${V.msg || ''}</div><div class="row sm" style="justify-content:center;align-items:center;gap:6px;color:#cfe3d4;font-size:.8rem">ドラ表示牌 ${tile(V.ind)}${V.ura != null ? '　裏ドラ表示牌 ' + tile(V.ura) : ''}</div><div class="note" style="color:#cfe3d4">東${Math.min(V.k + 1, 3)}局${V.honba ? '　' + V.honba + '本場' : ''}　残り${Math.max(V.wallN || 0, 0)}枚　供託 ${V.pot}点</div></div>`;
   if (V.phase === 'over') {
     const o = [0, 1, 2].sort((a, b) => V.pts[b] - V.pts[a]);
     h += `<div class="lobby"><h1>終局</h1><table>${o.map((s, i) => `<tr><td>${i + 1}位</td><td>${label(s)}</td><td>${V.pts[s]}</td></tr>`).join('')}</table>${V.host ? '<button class="b go" data-a="start">もう一度</button>' : ''}</div>`;
