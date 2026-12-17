@@ -149,7 +149,7 @@ function Room(id) {
     for (let s = 0; s < S.n; s++) {
       if (s === seat) continue;
       const ron = canRon(s, t);
-      if (S.seats[s] === CPU) { if (ron) return doWin(s, 'ron'); claims[s] = 'pass'; }
+      if (S.seats[s] === CPU) claims[s] = ron ? 'ron' : 'pass';
       else if ((ron || canPon(s, t) || canKan(s, t)) && R.cl.has(S.seats[s])) S.wait.push(s); else claims[s] = 'pass';
     }
     S.msg = `${nm(seat)}が${rii ? 'リーチ！' : ''}${t}索を切りました`;
@@ -159,7 +159,8 @@ function Room(id) {
   function claimAct(seat, a) {
     if (S.phase !== 'claim' || !S.wait.includes(seat)) return;
     const t = S.last.t;
-    if (S.last.kk && a !== 'pass') return;
+    if (S.last.kk && a !== 'pass' && a !== 'ron') return;
+    if (a === 'ron' && !canRon(seat, t)) return;
     if (a === 'pon' && !canPon(seat, t)) return;
     if (a === 'kan' && !canKan(seat, t)) return;
     if (a === 'pass' && canRon(seat, t)) S.missed[seat] = true; // 見逃し
@@ -173,6 +174,8 @@ function Room(id) {
   }
   function resolve() {
     if (S.phase !== 'claim') return; const { t, from } = S.last;
+    const rs = []; for (let k = 1; k < S.n; k++) { const s = (from + k) % S.n; if (claims[s] === 'ron') rs.push(s); } // ダブロン・トリプルロン
+    if (rs.length) { S.wait = []; doRons(rs); return; }
     if (S.last.kk) { S.wait = []; kanDraw(from); return; } // 槍槓されなかった加槓
     for (let k = 1; k < S.n; k++) {
       const s = (from + k) % S.n, a = claims[s];
@@ -197,17 +200,17 @@ function Room(id) {
     for (let s = 0; s < S.n; s++) {
       if (s === seat) continue;
       const ron = canRon(s, t);
-      if (S.seats[s] === CPU) { if (ron) return doWin(s, 'ron'); claims[s] = 'pass'; }
+      if (S.seats[s] === CPU) claims[s] = ron ? 'ron' : 'pass';
       else if (ron && R.cl.has(S.seats[s])) S.wait.push(s); else claims[s] = 'pass';
     }
-    if (!S.wait.length) { kanDraw(seat); return; }
+    if (!S.wait.length) { resolve(); return; }
     R.pub();
   }
   function winPress(seat) {
     const h = S.hands[seat];
     if (S.phase === 'discard' && S.turn === seat && S.drawn && win(h)) doWin(seat, 'tsumo');
     else if (S.phase === 'claim' && S.last.from !== seat && win(h.concat(S.last.t))) {
-      if (canRon(seat, S.last.t)) doWin(seat, 'ron'); else { S.msg = `${nm(seat)}はフリテンのためロンできません`; R.pub(); }
+      if (canRon(seat, S.last.t)) claimAct(seat, 'ron'); else { S.msg = `${nm(seat)}はフリテンのためロンできません`; R.pub(); }
     } else if (S.phase === 'discard' || S.phase === 'claim') chombo(seat);
   }
   function yakuOf(seat, kind, hand, ms, wt, menzen, c, all) { // 通常役（ドラ除く）。解釈が複数あるときは翻数最大のもの
@@ -251,8 +254,17 @@ function Room(id) {
     if (kind === 'ron' && !S.last.kk && !W.length) L.push(['河底撈魚', 1]);
     return L;
   }
-  function doWin(seat, kind) {
-    const before = S.pts.slice();
+  function doWin(seat, kind) { finishWins([seat], kind); }
+  function doRons(list) { finishWins(list, 'ron'); }
+  function finishWins(list, kind) { // list は放銃者の次の席から近い順。本場と供託は先頭の人だけが受け取る
+    const before = S.pts.slice(), txt = list.map((s, i) => settle(s, kind, i === 0)), ren = list.includes(S.dealer);
+    S.win = { to: list[0], tos: list, from: kind === 'ron' ? S.last.from : -1, kind, dl: S.pts.map((p, i) => p - before[i]) };
+    S.showUra = list.some(s => S.riichi[s]); S.phase = 'end'; S.wait = [];
+    S.res = (list.length > 1 ? (list.length === 2 ? 'ダブロン！' : 'トリプルロン！') + '<br>' : '') + txt.join('<br>') + (ren ? '　親の連荘' : '');
+    if (ren) S.honba++; else S.honba = 0;
+    R.pub(); later(() => next(!ren), 8000);
+  }
+  function settle(seat, kind, first) {
     if (kind === 'ron') S.hands[seat].push(S.last.t);
     const ms = S.melds[seat], hand = S.hands[seat], menzen = ms.every(m => m.k === 'ankan');
     const all = hand.concat(...ms.map(m => Array(m.k === 'pon' ? 3 : 4).fill(m.t)));
@@ -289,19 +301,15 @@ function Room(id) {
     }
     if (seat === S.dealer) base *= 1.5;
     // 本場：ロンは300点、ツモは払う人が100点ずつ（3人なら合計200点＝自摸損）
-    const pb = 100 * S.honba, bonus = kind === 'ron' ? 300 * S.honba : pb * (S.n - 1), ren = seat === S.dealer; let got = 0, ts = '', tot = 0;
+    const pb = 100 * S.honba, bonus = kind === 'ron' ? (first ? 300 * S.honba : 0) : pb * (S.n - 1), ren = seat === S.dealer; let got = 0, ts = '', tot = 0;
     if (kind === 'ron') { got = base + bonus; S.pts[S.last.from] -= got; }
     else { // ツモ：親が和了なら全員が同額、子が和了なら親が子の倍を払う（3人のときは払う人が2人だけ＝自摸損）
       const cq = Math.ceil(base / 4 / 100) * 100, dq = Math.ceil(base / 2 / 100) * 100, aq = Math.ceil(base / 3 / 100) * 100;
       for (let o = 0; o < S.n; o++) if (o !== seat) { const q = ren ? aq : o === S.dealer ? dq : cq, g = q + pb; S.pts[o] -= g; got += g; tot += q; }
       ts = ren ? `（${aq}オール）` : `（子${cq}・親${dq}）`;
     }
-    S.pts[seat] += got + S.pot; const potGot = S.pot; S.pot = 0;
-    S.win = { to: seat, from: kind === 'ron' ? S.last.from : -1, kind, dl: S.pts.map((p, i) => p - before[i]) };
-    S.showUra = S.riichi[seat]; S.phase = 'end'; S.wait = [];
-    S.res = `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${kind === 'ron' ? base : tot}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}${ren ? '　親の連荘' : ''}`;
-    if (ren) S.honba++; else S.honba = 0;
-    R.pub(); later(() => next(!ren), 8000);
+    const potGot = first ? S.pot : 0; S.pts[seat] += got + potGot; if (first) S.pot = 0;
+    return `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${kind === 'ron' ? base : tot}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}`;
   }
   function chombo(seat) {
     const d = seat === S.dealer, B = d ? 48000 : 32000, aq = Math.ceil(B / 3 / 100) * 100, dq = Math.ceil(B / 2 / 100) * 100, cq = Math.ceil(B / 4 / 100) * 100; let T = 0;
