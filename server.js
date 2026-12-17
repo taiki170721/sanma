@@ -89,6 +89,7 @@ function Room(id) {
     const v = { opt: S.phase === 'over' ? R.opt : S.opt, n: S.n, total: S.total, honba: S.honba, names: S.seats.map((_, i) => nm(i)), me, seats: S.seats.map(s => s === CPU ? 1 : 0), pts: S.pts, k: S.k, dealer: S.dealer, melds: S.melds, disc: S.disc, riichi: S.riichi, rIdx: S.rIdx, pot: S.pot, ind: S.ind, turn: S.turn, phase: S.phase, last: S.last, wait: S.wait, msg: S.msg, res: S.res, wallN: S.wallN, host: R.toks[0] === tok };
     v.hands = S.hands.map((h, i) => (i === me || end) ? h : h.length);
     if (S.phase === 'end' && S.win) v.win = S.win;
+    if (S.phase === 'end') { v.prev = S.base; v.dl = S.pts.map((p, i) => p - S.base[i]); }
     if (S.phase === 'over') { v.rank = rankView(); v.recId = S.recId; }
     if (S.showUra) v.ura = D.slice(5, 6 + S.kans);
     if (me >= 0 && S.phase === 'discard' && S.turn === me) {
@@ -114,7 +115,7 @@ function Room(id) {
     const n = S.n; W = []; for (let t = 1; t <= 9; t++) for (let i = 0; i < 12; i++) W.push(t);
     for (let i = W.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [W[i], W[j]] = [W[j], W[i]]; }
     D = W.splice(0, 14); S.ind = [D[0]]; S.kans = 0; S.showUra = false; // 王牌: 0-4ドラ表示 5-9裏 10-13嶺上
-    S.dealer = S.k % n; S.hands = arr(n, () => W.splice(0, 13).sort(cmp));
+    S.base = S.pts.slice(); S.dealer = S.k % n; S.hands = arr(n, () => W.splice(0, 13).sort(cmp));
     S.melds = arr(n, () => []); S.disc = arr(n, () => []); S.dh = arr(n, () => []);
     S.riichi = Array(n).fill(false); S.dbl = Array(n).fill(false); S.rIdx = Array(n).fill(-1); S.ippatsu = Array(n).fill(false); S.missed = Array(n).fill(false); S.called = false; S.rinshan = false; S.drawn = false;
     S.res = ''; S.win = null; S.wait = []; S.last = null; S.turn = S.dealer;
@@ -288,23 +289,23 @@ function Room(id) {
     }
     if (seat === S.dealer) base *= 1.5;
     // 本場：ロンは300点、ツモは払う人が100点ずつ（3人なら合計200点＝自摸損）
-    const pb = 100 * S.honba, bonus = kind === 'ron' ? 300 * S.honba : pb * (S.n - 1), ren = seat === S.dealer; let got = 0, ts = '';
+    const pb = 100 * S.honba, bonus = kind === 'ron' ? 300 * S.honba : pb * (S.n - 1), ren = seat === S.dealer; let got = 0, ts = '', tot = 0;
     if (kind === 'ron') { got = base + bonus; S.pts[S.last.from] -= got; }
     else { // ツモ：親が和了なら全員が同額、子が和了なら親が子の倍を払う（3人のときは払う人が2人だけ＝自摸損）
       const cq = Math.ceil(base / 4 / 100) * 100, dq = Math.ceil(base / 2 / 100) * 100, aq = Math.ceil(base / 3 / 100) * 100;
-      for (let o = 0; o < S.n; o++) if (o !== seat) { const g = (ren ? aq : o === S.dealer ? dq : cq) + pb; S.pts[o] -= g; got += g; }
+      for (let o = 0; o < S.n; o++) if (o !== seat) { const q = ren ? aq : o === S.dealer ? dq : cq, g = q + pb; S.pts[o] -= g; got += g; tot += q; }
       ts = ren ? `（${aq}オール）` : `（子${cq}・親${dq}）`;
     }
     S.pts[seat] += got + S.pot; const potGot = S.pot; S.pot = 0;
     S.win = { to: seat, from: kind === 'ron' ? S.last.from : -1, kind, dl: S.pts.map((p, i) => p - before[i]) };
     S.showUra = S.riichi[seat]; S.phase = 'end'; S.wait = [];
-    S.res = `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${base}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}${ren ? '　親の連荘' : ''}`;
+    S.res = `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${kind === 'ron' ? base : tot}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}${ren ? '　親の連荘' : ''}`;
     if (ren) S.honba++; else S.honba = 0;
     R.pub(); later(() => next(!ren), 8000);
   }
   function chombo(seat) {
-    const d = seat === S.dealer, T = d ? 48000 : 32000, g = Math.ceil(T / (S.n - 1) / 100) * 100;
-    for (let o = 0; o < S.n; o++) if (o !== seat) { S.pts[o] += g; S.pts[seat] -= g; }
+    const d = seat === S.dealer, B = d ? 48000 : 32000, aq = Math.ceil(B / 3 / 100) * 100, dq = Math.ceil(B / 2 / 100) * 100, cq = Math.ceil(B / 4 / 100) * 100; let T = 0;
+    for (let o = 0; o < S.n; o++) if (o !== seat) { const g = d ? aq : o === S.dealer ? dq : cq; S.pts[o] += g; S.pts[seat] -= g; T += g; }
     S.phase = 'end'; S.wait = [];
     S.res = `${nm(seat)}がチョンボ！役満罰符（${T}点）　この局をやり直します`;
     R.pub(); later(() => next(false), 7000);
