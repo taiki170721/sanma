@@ -286,10 +286,11 @@ function Room(id) {
       base = han >= 13 ? 32000 : han >= 11 ? 24000 : han >= 8 ? 16000 : han >= 6 ? 12000 : 8000;
     }
     if (seat === S.dealer) base *= 1.5;
-    const bonus = 300 * S.honba, ren = seat === S.dealer; let got = 0, ts = '';
+    // 本場：ロンは300点、ツモは払う人が100点ずつ（3人なら合計200点＝自摸損）
+    const pb = 100 * S.honba, bonus = kind === 'ron' ? 300 * S.honba : pb * (S.n - 1), ren = seat === S.dealer; let got = 0, ts = '';
     if (kind === 'ron') { got = base + bonus; S.pts[S.last.from] -= got; }
     else { // ツモ：親が和了なら全員が同額、子が和了なら親が子の倍を払う（3人のときは払う人が2人だけ＝自摸損）
-      const cq = Math.ceil(base / 4 / 100) * 100, dq = Math.ceil(base / 2 / 100) * 100, aq = Math.ceil(base / 3 / 100) * 100, pb = bonus / (S.n - 1);
+      const cq = Math.ceil(base / 4 / 100) * 100, dq = Math.ceil(base / 2 / 100) * 100, aq = Math.ceil(base / 3 / 100) * 100;
       for (let o = 0; o < S.n; o++) if (o !== seat) { const g = (ren ? aq : o === S.dealer ? dq : cq) + pb; S.pts[o] -= g; got += g; }
       ts = ren ? `（${aq}オール）` : `（子${cq}・親${dq}）`;
     }
