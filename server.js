@@ -106,6 +106,7 @@ function Room(id) {
 
   function startGame() {
     const o = R.opt, n = o.n, seats = R.toks.slice(0, n); while (seats.length < n) seats.push(CPU);
+    for (let i = seats.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [seats[i], seats[j]] = [seats[j], seats[i]]; } // 席順（起家）は毎回ランダム
     S = { n, opt: { ...o }, total: n * (o.g === 'h' ? 2 : 1), seats, pts: Array(n).fill(n === 3 ? 35000 : 25000), k: 0, pot: 0, honba: 0 };
     startKyoku();
   }
