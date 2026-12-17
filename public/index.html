@@ -51,6 +51,8 @@ table{margin:10px auto;border-collapse:collapse}td{padding:4px 14px;border-botto
 .namebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:.9rem}
 .namebar input{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--mute);background:var(--panel);color:var(--tx);width:11em}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.felt{position:relative;padding-top:38px}
+.b.quit{position:absolute;top:8px;right:10px;font-size:.72rem;padding:4px 10px;opacity:.85}
 .bdg{display:inline-block;font-size:.72rem;font-weight:800;line-height:1;padding:3px 7px;border-radius:999px;margin:0 5px;vertical-align:middle}
 .bdg.oya{background:#c0392b;color:#fff;border:1px solid #ffb3a7}
 .bdg.rch{background:#fff3d0;color:#8a1c12;border:1px solid #e0a800}
@@ -176,7 +178,7 @@ function render() {
       if (V.kn && V.kn.length) h += V.kn.map(t => `<button class="b go" data-a="kan" data-t="${t}">${t}索をカン</button>`).join('');
       if (V.rt && V.rt.length) h += `<button class="b go" data-a="rmode">${rmode ? 'リーチ取消' : 'リーチ'}</button>`;
       if (!end) h += '<button class="b win" data-a="win">和了</button>';
-      h += '<button class="b" data-a="quit">対局をやめる</button>';
+      h += '<button class="b quit" data-a="quit">対局をやめる</button>';
       h += '</div>';
       if (rmode) h += '<div class="note" style="text-align:center">切る牌を選ぶとリーチになります（光っている牌だけ選べます）。</div>';
     }
