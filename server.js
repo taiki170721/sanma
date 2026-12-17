@@ -3,6 +3,19 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const PORT = process.env.PORT || 3000, CPU = 'cpu', cmp = (a, b) => a - b;
 const rooms = {};
 
+// ---------- 歴代ランキング（半荘戦の最終持ち点。三麻・四麻で別。ファイルに保存） ----------
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), RANK_FILE = path.join(DATA_DIR, 'ranking.json');
+let ranking = { 3: [], 4: [] };
+try {
+  const j = JSON.parse(fs.readFileSync(RANK_FILE, 'utf8'));
+  for (const k of [3, 4]) if (Array.isArray(j[k])) ranking[k] = j[k].filter(e => e && typeof e.name === 'string' && Number.isFinite(e.pts) && Number.isFinite(e.t)).slice(0, 20);
+} catch (e) { /* 初回はファイルなし */ }
+function saveRank() {
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); const tmp = RANK_FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(ranking)); fs.renameSync(tmp, RANK_FILE); }
+  catch (e) { console.error('ランキングの保存に失敗: ' + e.message); }
+}
+const rankView = () => ({ 3: ranking[3].slice(0, 5), 4: ranking[4].slice(0, 5) });
+
 // ---------- 牌の判定 ----------
 function ok(c) {
   let i = 1; while (i < 10 && !c[i]) i++; if (i > 9) return true;
@@ -71,11 +84,12 @@ function Room(id) {
   };
 
   function view(tok) {
-    if (!S) return { lobby: 1, n: R.toks.length, host: R.toks[0] === tok, joined: R.toks.includes(tok), names: R.toks.map((t, i) => R.names[t] || '席' + (i + 1)), opt: R.opt };
+    if (!S) return { lobby: 1, n: R.toks.length, host: R.toks[0] === tok, joined: R.toks.includes(tok), names: R.toks.map((t, i) => R.names[t] || '席' + (i + 1)), opt: R.opt, rank: rankView() };
     const me = S.seats.indexOf(tok), end = S.phase === 'end' || S.phase === 'over';
     const v = { opt: S.phase === 'over' ? R.opt : S.opt, n: S.n, total: S.total, honba: S.honba, names: S.seats.map((_, i) => nm(i)), me, seats: S.seats.map(s => s === CPU ? 1 : 0), pts: S.pts, k: S.k, dealer: S.dealer, melds: S.melds, disc: S.disc, riichi: S.riichi, rIdx: S.rIdx, pot: S.pot, ind: S.ind, turn: S.turn, phase: S.phase, last: S.last, wait: S.wait, msg: S.msg, res: S.res, wallN: S.wallN, host: R.toks[0] === tok };
     v.hands = S.hands.map((h, i) => (i === me || end) ? h : h.length);
     if (S.phase === 'end' && S.win) v.win = S.win;
+    if (S.phase === 'over') { v.rank = rankView(); v.recId = S.recId; }
     if (S.showUra) v.ura = D.slice(5, 6 + S.kans);
     if (me >= 0 && S.phase === 'discard' && S.turn === me) {
       const h = S.hands[me];
@@ -272,13 +286,17 @@ function Room(id) {
       base = han >= 13 ? 32000 : han >= 11 ? 24000 : han >= 8 ? 16000 : han >= 6 ? 12000 : 8000;
     }
     if (seat === S.dealer) base *= 1.5;
-    const per = S.honba * 100, bonus = per * (S.n - 1), ren = seat === S.dealer; let got = 0;
+    const bonus = 300 * S.honba, ren = seat === S.dealer; let got = 0, ts = '';
     if (kind === 'ron') { got = base + bonus; S.pts[S.last.from] -= got; }
-    else for (let o = 0; o < S.n; o++) if (o !== seat) { const g = Math.ceil(base / (S.n - 1) / 100) * 100 + per; S.pts[o] -= g; got += g; }
+    else { // ツモ：親が和了なら全員が同額、子が和了なら親が子の倍を払う（3人のときは払う人が2人だけ＝自摸損）
+      const cq = Math.ceil(base / 4 / 100) * 100, dq = Math.ceil(base / 2 / 100) * 100, aq = Math.ceil(base / 3 / 100) * 100, pb = bonus / (S.n - 1);
+      for (let o = 0; o < S.n; o++) if (o !== seat) { const g = (ren ? aq : o === S.dealer ? dq : cq) + pb; S.pts[o] -= g; got += g; }
+      ts = ren ? `（${aq}オール）` : `（子${cq}・親${dq}）`;
+    }
     S.pts[seat] += got + S.pot; const potGot = S.pot; S.pot = 0;
     S.win = { to: seat, from: kind === 'ron' ? S.last.from : -1, kind, dl: S.pts.map((p, i) => p - before[i]) };
     S.showUra = S.riichi[seat]; S.phase = 'end'; S.wait = [];
-    S.res = `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${base}点${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}${ren ? '　親の連荘' : ''}`;
+    S.res = `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${base}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}${ren ? '　親の連荘' : ''}`;
     if (ren) S.honba++; else S.honba = 0;
     R.pub(); later(() => next(!ren), 8000);
   }
@@ -289,7 +307,13 @@ function Room(id) {
     S.res = `${nm(seat)}がチョンボ！役満罰符（${T}点）　この局をやり直します`;
     R.pub(); later(() => next(false), 7000);
   }
-  function next(adv) { if (adv) S.k++; if (S.k >= S.total) { S.phase = 'over'; S.res = ''; R.pub(); return; } startKyoku(); }
+  function recordRank() { // 半荘戦が最後まで終わったときだけ、人間の最終持ち点を記録（名前はこの時点のもの）
+    if (S.opt.g !== 'h' || S.seats.every(t => t === CPU)) return;
+    const g = Date.now(); S.recId = g; const list = ranking[S.n];
+    S.seats.forEach((t, i) => { if (t !== CPU) list.push({ name: nm(i), pts: S.pts[i], t: g }); });
+    list.sort((a, b) => b.pts - a.pts || a.t - b.t); ranking[S.n] = list.slice(0, 20); saveRank();
+  }
+  function next(adv) { if (adv) S.k++; if (S.k >= S.total) { S.phase = 'over'; S.res = ''; recordRank(); R.pub(); return; } startKyoku(); }
 
   R.handle = (tok, a) => {
     if (!a || typeof a !== 'object') return;
