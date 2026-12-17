@@ -45,25 +45,27 @@ const arr = (n, f) => Array.from({ length: n }, f);
 
 // ---------- 部屋 ----------
 function Room(id) {
-  const R = { id, cl: new Map(), toks: [], names: {}, opt: { n: 3, g: 'h', f: 1 }, t: Date.now() };
+  const R = { id, cl: new Map(), toks: [], names: {}, opt: { n: 3, g: 'h' }, t: Date.now() };
   let S = null, W = [], D = [], claims = {};
+  const later = (f, ms) => { const g = S; setTimeout(() => { if (S === g) f(); }, ms); }; // 対局が中止・作り直されたら古いタイマーは捨てる
   const nm = s => R.names[S.seats[s]] || (S.seats[s] === CPU ? 'CPU' + (s + 1) : '席' + (s + 1));
   const mz = s => S.melds[s].every(m => m.k === 'ankan');
   const canR = s => !S.riichi[s] && mz(s) && S.pts[s] >= 1000;
   const kanOk = () => S.kans < 4 && W.length > 0;
   const waits = h => { const r = []; for (let t = 1; t <= 9; t++) if (win(h.concat(t))) r.push(t); return r; };
   const canRon = (s, t) => {
-    const h = S.hands[s]; if (!win(h.concat(t))) return false; if (!S.opt.f) return true;
+    const h = S.hands[s]; if (!win(h.concat(t))) return false;
     return !S.missed[s] && !waits(h).some(x => S.dh[s].includes(x));
   };
   const claimOk = () => W.length > 0 && !S.last.kk;
   const canPon = (s, t) => claimOk() && !S.riichi[s] && cnt(S.hands[s], t) >= 2;
   const canKan = (s, t) => claimOk() && !S.riichi[s] && cnt(S.hands[s], t) >= 3 && kanOk();
+  const rm4 = (h, t) => { const r = h.slice(); for (let i = 0; i < 4; i++) r.splice(r.indexOf(t), 1); return r; };
   const kanList = s => {
     if (!kanOk()) return []; const h = S.hands[s];
     return [...new Set(h)].filter(t => {
       const c = cnt(h, t);
-      if (c === 4) return !S.riichi[s] || (h[h.length - 1] === t && waits(h.slice(0, -1)).join() === waits(h.filter(x => x !== t)).join());
+      if (c >= 4) return !S.riichi[s] || (h[h.length - 1] === t && waits(h.slice(0, -1)).join() === waits(rm4(h, t)).join());
       return !S.riichi[s] && c >= 1 && S.melds[s].some(m => m.k === 'pon' && m.t === t);
     });
   };
@@ -73,6 +75,7 @@ function Room(id) {
     const me = S.seats.indexOf(tok), end = S.phase === 'end' || S.phase === 'over';
     const v = { opt: S.phase === 'over' ? R.opt : S.opt, n: S.n, total: S.total, honba: S.honba, names: S.seats.map((_, i) => nm(i)), me, seats: S.seats.map(s => s === CPU ? 1 : 0), pts: S.pts, k: S.k, dealer: S.dealer, melds: S.melds, disc: S.disc, riichi: S.riichi, rIdx: S.rIdx, pot: S.pot, ind: S.ind, turn: S.turn, phase: S.phase, last: S.last, wait: S.wait, msg: S.msg, res: S.res, wallN: S.wallN, host: R.toks[0] === tok };
     v.hands = S.hands.map((h, i) => (i === me || end) ? h : h.length);
+    if (S.phase === 'end' && S.win) v.win = S.win;
     if (S.showUra) v.ura = D.slice(5, 6 + S.kans);
     if (me >= 0 && S.phase === 'discard' && S.turn === me) {
       const h = S.hands[me];
@@ -80,7 +83,7 @@ function Room(id) {
       v.kn = kanList(me);
     }
     if (me >= 0 && S.phase === 'claim' && S.wait.includes(me)) v.cl = { pon: canPon(me, S.last.t), kan: canKan(me, S.last.t) };
-    if (me >= 0 && S.opt.f && S.phase !== 'over') { const hh = S.hands[me]; if (hh.length % 3 === 1) { const w = waits(hh); v.fur = w.length > 0 && (S.missed[me] || w.some(x => S.dh[me].includes(x))); } }
+    if (me >= 0 && S.phase !== 'over') { const hh = S.hands[me]; if (hh.length % 3 === 1) { const w = waits(hh); v.fur = w.length > 0 && (S.missed[me] || w.some(x => S.dh[me].includes(x))); } }
     return v;
   }
   R.pub = () => { R.t = Date.now(); R.cl.forEach((c, tok) => c.res.write('data: ' + JSON.stringify(view(tok)) + '\n\n')); };
@@ -99,14 +102,14 @@ function Room(id) {
     S.dealer = S.k % n; S.hands = arr(n, () => W.splice(0, 13).sort(cmp));
     S.melds = arr(n, () => []); S.disc = arr(n, () => []); S.dh = arr(n, () => []);
     S.riichi = Array(n).fill(false); S.dbl = Array(n).fill(false); S.rIdx = Array(n).fill(-1); S.ippatsu = Array(n).fill(false); S.missed = Array(n).fill(false); S.called = false; S.rinshan = false; S.drawn = false;
-    S.res = ''; S.wait = []; S.last = null; S.turn = S.dealer;
+    S.res = ''; S.win = null; S.wait = []; S.last = null; S.turn = S.dealer;
     S.msg = `${S.k < n ? '東' : '南'}${S.k % n + 1}局${S.honba ? '　' + S.honba + '本場' : ''}　親は${nm(S.dealer)}`;
     drawFor();
   }
   function drawFor() {
-    if (!W.length) { S.phase = 'end'; S.res = '流局（牌が尽きました）'; S.msg = ''; S.wallN = 0; R.pub(); setTimeout(() => next(true), 5000); return; }
+    if (!W.length) { S.phase = 'end'; S.res = '流局（牌が尽きました）'; S.msg = ''; S.wallN = 0; R.pub(); later(() => next(true), 5000); return; }
     S.hands[S.turn].push(W.pop()); S.wallN = W.length; S.rinshan = false; S.drawn = true; S.phase = 'discard'; R.pub();
-    if (S.seats[S.turn] === CPU) setTimeout(cpuTurn, 900);
+    if (S.seats[S.turn] === CPU) later(cpuTurn, 900);
   }
   function cpuTurn() {
     if (S.phase !== 'discard' || S.seats[S.turn] !== CPU) return;
@@ -134,7 +137,7 @@ function Room(id) {
       else if ((ron || canPon(s, t) || canKan(s, t)) && R.cl.has(S.seats[s])) S.wait.push(s); else claims[s] = 'pass';
     }
     S.msg = `${nm(seat)}が${rii ? 'リーチ！' : ''}${t}索を切りました`;
-    if (!S.wait.length) { R.pub(); setTimeout(resolve, 400); return; }
+    if (!S.wait.length) { R.pub(); later(resolve, 400); return; }
     R.pub();
   }
   function claimAct(seat, a) {
@@ -143,7 +146,7 @@ function Room(id) {
     if (S.last.kk && a !== 'pass') return;
     if (a === 'pon' && !canPon(seat, t)) return;
     if (a === 'kan' && !canKan(seat, t)) return;
-    if (a === 'pass' && S.opt.f && canRon(seat, t)) S.missed[seat] = true; // 見逃し
+    if (a === 'pass' && canRon(seat, t)) S.missed[seat] = true; // 見逃し
     claims[seat] = a; S.wait = S.wait.filter(s => s !== seat);
     if (!S.wait.length) resolve(); else R.pub();
   }
@@ -170,7 +173,7 @@ function Room(id) {
     if (S.phase !== 'discard' || S.turn !== seat || !kanList(seat).includes(t)) return;
     const h = S.hands[seat];
     S.msg = `${nm(seat)}がカン（${t}索）`;
-    if (cnt(h, t) === 4) { for (let i = 0; i < 4; i++) h.splice(h.indexOf(t), 1); S.melds[seat].push({ t, k: 'ankan' }); kanDraw(seat); }
+    if (cnt(h, t) >= 4) { for (let i = 0; i < 4; i++) h.splice(h.indexOf(t), 1); S.melds[seat].push({ t, k: 'ankan' }); kanDraw(seat); }
     else { h.splice(h.indexOf(t), 1); S.melds[seat].find(m => m.k === 'pon' && m.t === t).k = 'kakan'; chankan(seat, t); }
   }
   function chankan(seat, t) { // 加槓に対するロン（槍槓）の確認
@@ -233,6 +236,7 @@ function Room(id) {
     return L;
   }
   function doWin(seat, kind) {
+    const before = S.pts.slice();
     if (kind === 'ron') S.hands[seat].push(S.last.t);
     const ms = S.melds[seat], hand = S.hands[seat], menzen = ms.every(m => m.k === 'ankan');
     const all = hand.concat(...ms.map(m => Array(m.k === 'pon' ? 3 : 4).fill(m.t)));
@@ -254,6 +258,7 @@ function Room(id) {
       if (seat === S.dealer && S.disc.every(d => !d.length)) ym.push(['天和', 1]);
       else if (seat !== S.dealer && !S.disc[seat].length) ym.push(['地和', 1]);
     }
+    if (kind === 'ron' && !S.called && seat !== S.dealer && !S.disc[seat].length) ym.push(['人和', 1]);
     const parts = []; let han = 0, base;
     if (ym.length) {
       const m = ym.reduce((x, y) => x + y[1], 0); base = 32000 * m; han = 13 * m;
@@ -271,17 +276,18 @@ function Room(id) {
     if (kind === 'ron') { got = base + bonus; S.pts[S.last.from] -= got; }
     else for (let o = 0; o < S.n; o++) if (o !== seat) { const g = Math.ceil(base / (S.n - 1) / 100) * 100 + per; S.pts[o] -= g; got += g; }
     S.pts[seat] += got + S.pot; const potGot = S.pot; S.pot = 0;
+    S.win = { to: seat, from: kind === 'ron' ? S.last.from : -1, kind, dl: S.pts.map((p, i) => p - before[i]) };
     S.showUra = S.riichi[seat]; S.phase = 'end'; S.wait = [];
     S.res = `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${base}点${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}${ren ? '　親の連荘' : ''}`;
     if (ren) S.honba++; else S.honba = 0;
-    R.pub(); setTimeout(() => next(!ren), 8000);
+    R.pub(); later(() => next(!ren), 8000);
   }
   function chombo(seat) {
     const d = seat === S.dealer, T = d ? 48000 : 32000, g = Math.ceil(T / (S.n - 1) / 100) * 100;
     for (let o = 0; o < S.n; o++) if (o !== seat) { S.pts[o] += g; S.pts[seat] -= g; }
     S.phase = 'end'; S.wait = [];
     S.res = `${nm(seat)}がチョンボ！役満罰符（${T}点）　この局をやり直します`;
-    R.pub(); setTimeout(() => next(false), 7000);
+    R.pub(); later(() => next(false), 7000);
   }
   function next(adv) { if (adv) S.k++; if (S.k >= S.total) { S.phase = 'over'; S.res = ''; R.pub(); return; } startKyoku(); }
 
@@ -295,13 +301,19 @@ function Room(id) {
     if (a.a === 'opt') {
       if (R.toks[0] === tok && (!S || S.phase === 'over')) {
         const o = R.opt;
-        if (a.k === 'n' && (a.v === 3 || a.v === 4)) o.n = a.v; else if (a.k === 'g' && (a.v === 'e' || a.v === 'h')) o.g = a.v; else if (a.k === 'f') o.f = a.v ? 1 : 0;
+        if (a.k === 'n' && (a.v === 3 || a.v === 4)) o.n = a.v; else if (a.k === 'g' && (a.v === 'e' || a.v === 'h')) o.g = a.v;
         R.pub();
       }
       return;
     }
     if (a.a === 'start') { if (R.toks[0] === tok && (!S || S.phase === 'over')) startGame(); return; }
     if (!S) return; const s = S.seats.indexOf(tok); if (s < 0) return;
+    if (a.a === 'quit') { // 対局を中止してロビーに戻る（席に着いている人なら誰でも）。観戦中の人は次の参加者として席に入る
+      S = null; W = []; D = []; claims = {};
+      R.toks = R.toks.filter(x => R.cl.has(x));
+      R.cl.forEach((_, t) => { if (!R.toks.includes(t) && R.toks.length < 4) R.toks.push(t); });
+      R.pub(); return;
+    }
     if (a.a === 'd') discard(s, +a.t, !!a.r);
     else if (a.a === 'pon' || a.a === 'pass') claimAct(s, a.a);
     else if (a.a === 'kan') { if (S.phase === 'claim') claimAct(s, 'kan'); else kan(s, +a.t); }
