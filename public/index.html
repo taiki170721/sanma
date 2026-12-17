@@ -51,6 +51,14 @@ table{margin:10px auto;border-collapse:collapse}td{padding:4px 14px;border-botto
 .namebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:.9rem}
 .namebar input{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--mute);background:var(--panel);color:var(--tx);width:11em}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.bdg{display:inline-block;font-size:.72rem;font-weight:800;line-height:1;padding:3px 7px;border-radius:999px;margin:0 5px;vertical-align:middle}
+.bdg.oya{background:#c0392b;color:#fff;border:1px solid #ffb3a7}
+.bdg.rch{background:#fff3d0;color:#8a1c12;border:1px solid #e0a800}
+.stk{display:inline-block;width:28px;height:6px;border-radius:3px;margin-right:4px;vertical-align:middle;border:1px solid #b8a97a;background:radial-gradient(circle,#d33 0 2px,#fff 2.5px)}
+.pl.isoya,.mine.isoya{background:rgba(192,57,43,.2)}
+.pl.rii,.mine.rii{box-shadow:0 0 0 2px #e0453a,0 0 12px rgba(224,69,58,.7)}
+.rank{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:14px;text-align:left}
+.rk{border-collapse:collapse;font-size:.85rem;margin-top:4px}.rk td{padding:2px 8px}.rk tr.new{background:rgba(255,215,0,.25);font-weight:700}
 .mg{flex:none;width:34px;height:1px}.sm .mg{width:25px}
 @media (max-width:520px){.mg{width:29px}.sm .mg{width:23px}}
 .arw{color:var(--gold);font-weight:700;letter-spacing:.1em}
@@ -70,14 +78,15 @@ table{margin:10px auto;border-collapse:collapse}td{padding:4px 14px;border-botto
 <ul style="margin:8px 0 0;padding-left:1.2em;font-size:.9rem">
 <li><b>設定</b>：ロビー（と終局後）でホストが選びます。3人か4人、東風戦か半荘戦。フリテンは常にありです。空席はCPUが入ります。</li>
 <li><b>牌</b>：索子の1〜9を各12枚、計108枚。13枚ずつ配り、王牌14枚（ドラ・裏ドラの表示牌とカンの補充牌）は引けません。牌が尽きたら流局で、罰符はなく、供託は次の局に持ち越します。</li>
-<li><b>進行</b>：東風戦は東場だけ（3人なら3局、4人なら4局）、半荘戦は東場と南場。持ち点は3人が35000点、4人が25000点で、とびなしです。親が和了すると連荘で、本場が1つ増えます。1本場ごとに和了者が（人数−1）×100点を余分にもらいます（3人は200点、4人は300点。ロンは放銃者、ツモは他家が等分）。子が和了すると本場は0に戻ります。流局では本場は増えず、親は交代します。</li>
+<li><b>進行</b>：東風戦は東場だけ（3人なら3局、4人なら4局）、半荘戦は東場と南場。持ち点は3人が35000点、4人が25000点で、とびなしです。親が和了すると連荘で、本場が1つ増えます。1本場ごとに和了者が300点を余分にもらいます（3人でも4人でも同じ。ロンは放銃者が300点、ツモは払う人が等分で、3人なら150点ずつ、4人なら100点ずつ）。子が和了すると本場は0に戻ります。流局では本場は増えず、親は交代します。</li>
 <li><b>鳴き</b>：ポンとカン（大明槓・暗槓・加槓）です。チーはありません。他家が切ったとき、ポン・カン・ロンができる人だけが選びます。時間制限はありません。カンすると嶺上牌を引き、新しいドラ表示牌がすぐめくられます。同じ牌が5枚以上あるときも、4枚で暗槓できます（6枚なら4枚をカンして2枚が手に残り、あと2枚そろえばまたカンできます）。カンは1局に合計4回までで、牌が残り1枚のときはできません。リーチ後は、待ちが変わらない暗槓だけできます。最後の捨て牌（海底）はポン・カンできません。加槓にはロン（槍槓）ができます。</li>
 <li><b>リーチ</b>：門前（暗槓だけなら門前のまま）で、切ると聴牌になる牌があるとき、1000点を出して宣言できます。以後は引いた牌を切るだけで、和了のときは裏ドラが付きます。出した1000点は和了者が受け取ります。</li>
 <li><b>ドラ</b>：表示牌の次の数字がドラで、1枚ごとに1翻です。カンのたびに表示牌が増え（カンドラ）、裏ドラも同じ数だけ増えます。</li>
 <li><b>役</b>（翻数。門前でないとき下がるものは「副露」で示します）：清一色（必ず付く。門前6・副露5）、リーチ1、ダブルリーチ2（第一打でのリーチ。誰かが鳴いた後は不可）、一発1、門前ツモ1、断幺九1（副露OK）、平和1（門前で順子4つ・待ちが両面のとき。索子だけなので雀頭の制限はありません）、一盃口1、二盃口3、一気通貫2（副露1）、対々和2、三暗刻2、三槓子2、純全帯幺九3（副露2。字牌がないのでチャンタと同じです）、七対子2、海底摸月1（最後の牌でツモ）、河底撈魚1（最後の捨て牌でロン）、嶺上開花1、槍槓1（相手の加槓にロン）、ドラ・裏ドラ1枚ごとに1翻。待ちの取り方や面子の分け方が複数あるときは、翻数がいちばん高くなるものを自動で採用します。</li>
-<li><b>点数</b>：5翻で満貫8000点、6〜7翻で跳満12000点、8〜10翻で倍満16000点、11〜12翻で三倍満24000点、13翻以上で32000点（親は1.5倍）。ロンは放銃者が全額、ツモは他の全員が等分します（100点未満は切り上げ）。清一色が必ず付くので最低でも満貫になり、符は点数に影響しないため計算しません。</li>
+<li><b>点数</b>：5翻で満貫8000点、6〜7翻で跳満12000点、8〜10翻で倍満16000点、11〜12翻で三倍満24000点、13翻以上で32000点（親は1.5倍）。ロンは放銃者が全額払います。ツモは、親が和了すると全員が同額（満貫なら4000オール）、子が和了すると親が子の2倍を払います（満貫は2000・4000、倍満は4000・8000）。3人のときは払う人が2人だけの自摸損ありで、額は4人のときと同じなので、ロンより受け取りが少なくなります（子の倍満ツモは親8000＋子4000＝12000点）。清一色が必ず付くので最低でも満貫になり、符は点数に影響しないため計算しません。</li>
 <li><b>役満</b>（子32000点、親48000点。複数成立すると重なります。役満のときはリーチやドラの翻は数えません）：緑一色、清老頭、九蓮宝燈、純正九蓮宝燈（ダブル）、四暗刻（ツモのみ）、四暗刻単騎（ダブル。ロンも可）、四槓子、天和、地和、人和（子が、鳴きのない最初の巡目の自分の最初のツモ前に、他家の捨て牌でロン）。</li>
 <li><b>フリテン</b>：自分の待ち牌のどれかを自分で捨てていると、ロンできません。他家の和了牌を見逃したときも、自分の次の打牌まで（リーチ後はずっと）ロンできません。ツモはできます。ロンできないときに和了を押しても、メッセージが出るだけでチョンボではありません。</li>
+<li><b>ランキング</b>：半荘戦を最後まで終えたとき、人間プレイヤーの最終持ち点が歴代ランキングに載ります（東風戦・途中でやめた対局・CPUは対象外）。三麻と四麻は別々で、上位5件をロビーと終局画面に出します。名前は対局中に変えられ、ランキングには終局時の名前が載ります。</li>
 <li><b>対局をやめる</b>：席に着いている人なら、対局中いつでも「対局をやめる」で中止してロビーに戻れます。観戦していた人や新しく来た人も、そのままロビーで参加者に入ります。ホストが「対局開始」を押すと新しい対局が始まります。</li>
 <li><b>和了ボタン</b>：いつでも押せますが、和了していないのに押すとチョンボで役満罰符です。子は32000点、親は48000点を他の全員が等分して払い、その局はやり直しです。</li>
 <li><b>ないもの</b>：ノーテン罰符、符の計算、赤ドラ。三色同順・三色同刻・字牌の役は、萬子・筒子・字牌がないので成立しません。</li>
@@ -123,6 +132,11 @@ const back = '<span class="tl bk"></span>';
 const dsc = s => V.disc[s].map((t, i) => V.riichi[s] && i === V.rIdx[s] ? tile(t).replace('class="tl', 'class="tl rt') : tile(t)).join('');
 
 const OP = (k, v, label, on) => `<button class="b${on ? ' go' : ''}" data-a="opt" data-k="${k}" data-v="${v}">${label}</button>`;
+function rankUI(hl) {
+  const r = V.rank; if (!r) return '';
+  const tb = n => `<div><b>${n === 3 ? '三麻' : '四麻'}　歴代TOP5（半荘戦）</b><table class="rk">${(r[n] || []).length ? r[n].map((e, i) => `<tr class="${hl && e.t === hl ? 'new' : ''}"><td>${i + 1}位</td><td>${esc(e.name)}</td><td>${e.pts}点</td><td>${new Date(e.t).toLocaleDateString('ja-JP')}</td></tr>`).join('') : '<tr><td>まだ記録がありません</td></tr>'}</table></div>`;
+  return `<div class="rank">${tb(3)}${tb(4)}</div>`;
+}
 function cfgUI() {
   const o = V.opt;
   if (!V.host) return `<p>設定：${o.n}人・${o.g === 'h' ? '半荘戦' : '東風戦'}（ホストが選びます）</p>`;
@@ -132,25 +146,25 @@ function render() {
   const A = $('app');
   if (!V) { A.innerHTML = '<div class="lobby"><p>接続中…</p></div>'; return; }
   if (V.lobby) {
-    A.innerHTML = `<div class="lobby"><h1>索子麻雀</h1><p>このURLをLINEで友だちに送ってください。</p><p><input id="lk" readonly value="${location.href}" style="width:100%;max-width:380px;padding:8px;border-radius:8px;border:1px solid #999"></p><p>いま ${V.n} 人が参加中：${V.names.map(esc).join('、')}。空席はCPUが入ります。</p>${cfgUI()}${V.host ? '<button class="b go" data-a="start">対局開始</button>' : '<p>ホスト（最初に入った人）が開始するのを待っています…</p>'}</div>`;
+    A.innerHTML = `<div class="lobby"><h1>索子麻雀</h1><p>このURLをLINEで友だちに送ってください。</p><p><input id="lk" readonly value="${location.href}" style="width:100%;max-width:380px;padding:8px;border-radius:8px;border:1px solid #999"></p><p>いま ${V.n} 人が参加中：${V.names.map(esc).join('、')}。空席はCPUが入ります。</p>${cfgUI()}${V.host ? '<button class="b go" data-a="start">対局開始</button>' : '<p>ホスト（最初に入った人）が開始するのを待っています…</p>'}${rankUI()}</div>`;
     return;
   }
   const me = V.me, sp = me < 0, m = sp ? 0 : me, end = V.phase === 'end' || V.phase === 'over';
   if (!(V.rt && V.rt.length)) rmode = false;
   const n = V.seats.length, oth = Array.from({ length: n - 1 }, (_, i) => (m + 1 + i) % n);
-  const label = s => `${esc(V.names[s])}${s === V.dealer ? '（親）' : ''}${s === me ? '　あなた' : ''}${s === me && V.fur ? '　フリテン' : ''}${V.riichi[s] ? '　リーチ' : ''}${V.win && V.win.to === s ? '　和了' : ''}${V.win && V.win.from === s ? '　放銃' : ''}`;
+  const label = s => `${s === V.dealer ? '<span class="bdg oya">親</span>' : ''}${esc(V.names[s])}${s === me ? '　あなた' : ''}${s === me && V.fur ? '　フリテン' : ''}${V.riichi[s] ? '<span class="bdg rch"><i class="stk"></i>リーチ</span>' : ''}${V.win && V.win.to === s ? '　和了' : ''}${V.win && V.win.from === s ? '　放銃' : ''}`;
   const meld = s => (V.melds[s].length ? '<span class="mg"></span>' : '') + V.melds[s].map(mm => mm.k === 'ankan' ? back + tile(mm.t) + tile(mm.t) + back : tile(mm.t).repeat(mm.k === 'pon' ? 3 : 4)).join('');
   const pt = s => V.pts[s] + (V.win && V.win.dl[s] ? ` <span class="dl ${V.win.dl[s] > 0 ? 'up' : 'dn'}">${V.win.dl[s] > 0 ? '+' : ''}${V.win.dl[s]}</span>` : '');
   const hand = s => Array.isArray(V.hands[s]) ? V.hands[s] : null;
-  const opp = s => { const h = hand(s); return `<div class="pl ${V.turn === s && V.phase === 'discard' ? 'on' : ''}"><div class="nm"><span>${label(s)}</span><span>${pt(s)}</span></div><div class="row sm">${h ? h.map(tile).join('') : back.repeat(V.hands[s])}${meld(s)}</div><div class="row sm">${dsc(s)}</div></div>`; };
+  const opp = s => { const h = hand(s); return `<div class="pl ${V.turn === s && V.phase === 'discard' ? 'on' : ''} ${V.riichi[s] ? 'rii' : ''} ${s === V.dealer ? 'isoya' : ''}"><div class="nm"><span>${label(s)}</span><span>${pt(s)}</span></div><div class="row sm">${h ? h.map(tile).join('') : back.repeat(V.hands[s])}${meld(s)}</div><div class="row sm">${dsc(s)}</div></div>`; };
   let h = '<div class="opps">' + oth.map(opp).join('') + '</div>';
   h += `<div class="mid">${V.win ? `<div class="wl">${V.win.kind === 'ron' ? `<b>${esc(V.names[V.win.from])}</b>（放銃） <span class="arw">━━ ロン ━━➡</span> <b>${esc(V.names[V.win.to])}</b>（和了）` : `<b>${esc(V.names[V.win.to])}</b>（和了） <span class="arw">⬅━ ツモ ━ 他家全員</span>`}</div>` : ''}<div id="res">${V.res || ''}</div><div id="msg">${V.msg || ''}</div><div class="row sm" style="justify-content:center;align-items:center;gap:6px;color:#cfe3d4;font-size:.8rem">ドラ表示牌 ${V.ind.map(tile).join('')}${V.ura ? '　裏ドラ表示牌 ' + V.ura.map(tile).join('') : ''}</div><div class="note" style="color:#cfe3d4">${V.k < n ? '東' : '南'}${Math.min(V.k, V.total - 1) % n + 1}局${V.honba ? '　' + V.honba + '本場' : ''}　残り${Math.max(V.wallN || 0, 0)}枚　供託 ${V.pot}点</div></div>`;
   if (V.phase === 'over') {
     const o = [...Array(n).keys()].sort((a, b) => V.pts[b] - V.pts[a]);
-    h += `<div class="lobby"><h1>終局</h1><table>${o.map((s, i) => `<tr><td>${i + 1}位</td><td>${label(s)}</td><td>${V.pts[s]}</td></tr>`).join('')}</table>${cfgUI()}${V.host ? '<button class="b go" data-a="start">もう一度</button>' : ''}</div>`;
+    h += `<div class="lobby"><h1>終局</h1><table>${o.map((s, i) => `<tr><td>${i + 1}位</td><td>${label(s)}</td><td>${V.pts[s]}</td></tr>`).join('')}</table>${cfgUI()}${V.host ? '<button class="b go" data-a="start">もう一度</button>' : ''}${rankUI(V.recId)}</div>`;
   } else {
     const hd = hand(m) || [], myTurn = !sp && V.phase === 'discard' && V.turn === m, odd = hd.length % 3 === 2;
-    h += `<div class="mine ${myTurn ? 'on' : ''}"><div class="nm"><span>${label(m)}</span><span>${pt(m)}</span></div><div class="row sm">${dsc(m)}</div><div class="row">${hd.map((t, i) => {
+    h += `<div class="mine ${myTurn ? 'on' : ''} ${V.riichi[m] ? 'rii' : ''} ${m === V.dealer ? 'isoya' : ''}"><div class="nm"><span>${label(m)}</span><span>${pt(m)}</span></div><div class="row sm">${dsc(m)}</div><div class="row">${hd.map((t, i) => {
       const last = i === hd.length - 1, nw = odd && last && (V.turn === m || end);
       if (!myTurn) return nw ? tile(t).replace('class="tl', 'class="tl new') : tile(t);
       const dis = V.riichi[m] ? !last : rmode ? !(V.rt || []).includes(t) : false;
