@@ -214,9 +214,9 @@ function Room(id) {
       if (canRon(seat, S.last.t)) claimAct(seat, 'ron'); else chombo(seat, 'フリテンなのに和了');
     } else if (S.phase === 'discard' || S.phase === 'claim') chombo(seat);
   }
-  function yakuOf(seat, kind, hand, ms, wt, menzen, c, all) { // 通常役（ドラ除く）。解釈が複数あるときは翻数最大のもの
+  function yakuOf(seat, kind, hand, ms, wt, menzen, c, all, fo) { // 通常役（ドラ除く）。解釈が複数あるときは翻数最大のもの
     let bestHan = -1, bestL = null, bestFu = 30; const aoten = S.opt.m === 'a';
-    const consider = (L, fu) => { const h = L.reduce((a, y) => a + y[1], 0), key = aoten ? fu * Math.pow(2, h) : h; if (key > bestHan) { bestHan = key; bestL = L; bestFu = fu; } };
+    const consider = (L, fu) => { const h = L.reduce((a, y) => a + y[1], 0), key = fo ? fu : aoten ? fu * Math.pow(2, h) : h; if (key > bestHan) { bestHan = key; bestL = L; bestFu = fu; } };
     const tan = all.every(t => t >= 2 && t <= 8) ? [['断幺九', 1]] : [];
     const chin = [[menzen ? '清一色' : '清一色（副露）', menzen ? 6 : 5]];
     if (menzen && hand.length === 14 && c.every(x => x === 0 || x === 2)) consider([['七対子', 2], ...chin, ...tan], 25);
@@ -309,7 +309,7 @@ function Room(id) {
       if (ura) { han += ura; parts.push(`裏ドラ ${ura}翻`); }
       base = han >= 13 ? 32000 : han >= 11 ? 24000 : han >= 8 ? 16000 : han >= 6 ? 12000 : 8000;
     }
-    if (aoten) { if (ym.length) fu = 30; basic = fu * Math.pow(2, han + 2); base = c100(basic * (seat === S.dealer ? 6 : 4)); } // 青天井：符×2^(翻+2)、上限なし
+    if (aoten) { if (ym.length) fu = yakuOf(seat, kind, hand, ms, wt, menzen, c, all, true).fu; basic = fu * Math.pow(2, han + 2); base = c100(basic * (seat === S.dealer ? 6 : 4)); } // 青天井：符×2^(翻+2)、上限なし
     if (seat === S.dealer && !aoten) base *= 1.5;
     // 本場：ロンは300点、ツモは払う人が100点ずつ（3人なら合計200点＝自摸損）
     const pb = 100 * S.honba, bonus = kind === 'ron' ? (first ? 300 * S.honba : 0) : pb * (S.n - 1), ren = seat === S.dealer; let got = 0, ts = '', tot = 0;
