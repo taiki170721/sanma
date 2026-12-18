@@ -58,7 +58,7 @@ const arr = (n, f) => Array.from({ length: n }, f);
 
 // ---------- 部屋 ----------
 function Room(id) {
-  const R = { id, cl: new Map(), toks: [], names: {}, opt: { n: 3, g: 'h' }, t: Date.now() };
+  const R = { id, cl: new Map(), toks: [], names: {}, opt: { n: 3, g: 'h', m: 'n' }, t: Date.now() };
   let S = null, W = [], D = [], claims = {};
   const later = (f, ms) => { const g = S; setTimeout(() => { if (S === g) f(); }, ms); }; // 対局が中止・作り直されたら古いタイマーは捨てる
   const nm = s => R.names[S.seats[s]] || (S.seats[s] === CPU ? 'CPU' + (s + 1) : '席' + (s + 1));
@@ -215,11 +215,11 @@ function Room(id) {
     } else if (S.phase === 'discard' || S.phase === 'claim') chombo(seat);
   }
   function yakuOf(seat, kind, hand, ms, wt, menzen, c, all) { // 通常役（ドラ除く）。解釈が複数あるときは翻数最大のもの
-    let bestHan = -1, bestL = null;
-    const consider = L => { const h = L.reduce((a, y) => a + y[1], 0); if (h > bestHan) { bestHan = h; bestL = L; } };
+    let bestHan = -1, bestL = null, bestFu = 30; const aoten = S.opt.m === 'a';
+    const consider = (L, fu) => { const h = L.reduce((a, y) => a + y[1], 0), key = aoten ? fu * Math.pow(2, h) : h; if (key > bestHan) { bestHan = key; bestL = L; bestFu = fu; } };
     const tan = all.every(t => t >= 2 && t <= 8) ? [['断幺九', 1]] : [];
     const chin = [[menzen ? '清一色' : '清一色（副露）', menzen ? 6 : 5]];
-    if (menzen && hand.length === 14 && c.every(x => x === 0 || x === 2)) consider([['七対子', 2], ...chin, ...tan]);
+    if (menzen && hand.length === 14 && c.every(x => x === 0 || x === 2)) consider([['七対子', 2], ...chin, ...tan], 25);
     const kans = ms.filter(m => m.k !== 'pon').length;
     for (const Dc of decomp(c, 4 - ms.length)) {
       const pls = [];
@@ -229,7 +229,7 @@ function Room(id) {
         if (x.k === 's' && wt >= x.t && wt <= x.t + 2) pls.push({ w: wt === x.t + 1 ? 'kanchan' : wt === x.t ? (x.t === 7 ? 'penchan' : 'ryanmen') : (x.t === 1 ? 'penchan' : 'ryanmen'), i });
       });
       for (const p of pls) {
-        const sets = Dc.sets.map((x, i) => ({ ...x, conc: !(kind === 'ron' && p.w === 'shanpon' && p.i === i) })).concat(ms.map(m => ({ k: 't', t: m.t, conc: m.k === 'ankan' })));
+        const sets = Dc.sets.map((x, i) => ({ ...x, conc: !(kind === 'ron' && p.w === 'shanpon' && p.i === i) })).concat(ms.map(m => ({ k: 't', t: m.t, conc: m.k === 'ankan', kan: m.k !== 'pon' })));
         const seqs = sets.filter(x => x.k === 's'), L = [...chin, ...tan];
         if (menzen && ms.length === 0 && seqs.length === 4 && p.w === 'ryanmen') L.push(['平和', 1]);
         if (menzen) {
@@ -242,10 +242,19 @@ function Room(id) {
         if (sets.filter(x => x.k === 't' && x.conc).length === 3) L.push(['三暗刻', 2]);
         if (kans === 3) L.push(['三槓子', 2]);
         if (seqs.length && (Dc.pair === 1 || Dc.pair === 9) && sets.every(x => x.k === 't' ? (x.t === 1 || x.t === 9) : (x.t === 1 || x.t === 7))) L.push(['純全帯幺九', menzen ? 3 : 2]);
-        consider(L);
+        let fu = 20;
+        if (L.some(y => y[0] === '平和')) fu = kind === 'tsumo' ? 20 : 30;
+        else {
+          if (menzen && kind === 'ron') fu += 10; else if (kind === 'tsumo') fu += 2;
+          sets.forEach(x => { if (x.k === 't') fu += ((x.t === 1 || x.t === 9) ? 2 : 1) * (x.conc ? 4 : 2) * (x.kan ? 4 : 1); });
+          if (p.w === 'kanchan' || p.w === 'penchan' || p.w === 'tanki') fu += 2;
+          if (!menzen && fu === 20) fu = 30;
+          fu = Math.ceil(fu / 10) * 10;
+        }
+        consider(L, fu);
       }
     }
-    const L = bestL || [...chin, ...tan];
+    const L = bestL || [...chin, ...tan]; L.fu = bestFu;
     if (S.riichi[seat]) L.push(S.dbl[seat] ? ['ダブルリーチ', 2] : ['リーチ', 1]);
     if (S.riichi[seat] && S.ippatsu[seat]) L.push(['一発', 1]);
     if (kind === 'tsumo' && menzen) L.push(['門前ツモ', 1]);
@@ -288,29 +297,30 @@ function Room(id) {
       else if (seat !== S.dealer && !S.disc[seat].length) ym.push(['地和', 1]);
     }
     if (kind === 'ron' && !S.called && seat !== S.dealer && !S.disc[seat].length) ym.push(['人和', 1]);
-    const parts = []; let han = 0, base;
+    const parts = [], aoten = S.opt.m === 'a', c100 = x => Math.ceil(x / 100) * 100; let han = 0, base, fu = 30, basic = 0;
     if (ym.length) {
       const m = ym.reduce((x, y) => x + y[1], 0); base = 32000 * m; han = 13 * m;
       ym.forEach(y => parts.push(y[0] + (y[1] > 1 ? '（ダブル役満）' : '（役満）')));
     } else {
       const dc = ids => ids.reduce((a, i) => a + cnt(all, i % 9 + 1), 0);
       const dora = dc(S.ind), ura = S.riichi[seat] ? dc(D.slice(5, 6 + S.kans)) : 0;
-      yakuOf(seat, kind, hand, ms, wt, menzen, c, all).forEach(y => { han += y[1]; parts.push(`${y[0]} ${y[1]}翻`); });
+      const yl = yakuOf(seat, kind, hand, ms, wt, menzen, c, all); fu = yl.fu; yl.forEach(y => { han += y[1]; parts.push(`${y[0]} ${y[1]}翻`); });
       if (dora) { han += dora; parts.push(`ドラ ${dora}翻`); }
       if (ura) { han += ura; parts.push(`裏ドラ ${ura}翻`); }
       base = han >= 13 ? 32000 : han >= 11 ? 24000 : han >= 8 ? 16000 : han >= 6 ? 12000 : 8000;
     }
-    if (seat === S.dealer) base *= 1.5;
+    if (aoten) { if (ym.length) fu = 30; basic = fu * Math.pow(2, han + 2); base = c100(basic * (seat === S.dealer ? 6 : 4)); } // 青天井：符×2^(翻+2)、上限なし
+    if (seat === S.dealer && !aoten) base *= 1.5;
     // 本場：ロンは300点、ツモは払う人が100点ずつ（3人なら合計200点＝自摸損）
     const pb = 100 * S.honba, bonus = kind === 'ron' ? (first ? 300 * S.honba : 0) : pb * (S.n - 1), ren = seat === S.dealer; let got = 0, ts = '', tot = 0;
     if (kind === 'ron') { got = base + bonus; S.pts[S.last.from] -= got; }
     else { // ツモ：親が和了なら全員が同額、子が和了なら親が子の倍を払う（3人のときは払う人が2人だけ＝自摸損）
-      const cq = Math.ceil(base / 4 / 100) * 100, dq = Math.ceil(base / 2 / 100) * 100, aq = Math.ceil(base / 3 / 100) * 100;
+      const cq = aoten ? c100(basic) : Math.ceil(base / 4 / 100) * 100, dq = aoten ? c100(basic * 2) : Math.ceil(base / 2 / 100) * 100, aq = aoten ? c100(basic * 2) : Math.ceil(base / 3 / 100) * 100;
       for (let o = 0; o < S.n; o++) if (o !== seat) { const q = ren ? aq : o === S.dealer ? dq : cq, g = q + pb; S.pts[o] -= g; got += g; tot += q; }
       ts = ren ? `（${aq}オール）` : `（子${cq}・親${dq}）`;
     }
     const potGot = first ? S.pot : 0; S.pts[seat] += got + potGot; if (first) S.pot = 0;
-    return `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${kind === 'ron' ? base : tot}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}`;
+    return `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${aoten ? `${fu}符${han}翻　` : ym.length ? '' : `合計${han}翻　`}${aoten ? (kind === 'ron' ? base : tot).toLocaleString('en-US') : kind === 'ron' ? base : tot}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}`;
   }
   function chombo(seat, why) {
     const d = seat === S.dealer, B = d ? 48000 : 32000, aq = Math.ceil(B / 3 / 100) * 100, dq = Math.ceil(B / 2 / 100) * 100, cq = Math.ceil(B / 4 / 100) * 100; let T = 0;
@@ -320,7 +330,7 @@ function Room(id) {
     R.pub(); later(() => next(false), 7000);
   }
   function recordRank() { // 半荘戦が最後まで終わったときだけ、人間の最終持ち点を記録（名前はこの時点のもの）
-    if (S.opt.g !== 'h' || S.seats.every(t => t === CPU)) return;
+    if (S.opt.g !== 'h' || S.opt.m === 'a' || S.seats.every(t => t === CPU)) return;
     const g = Date.now(); S.recId = g; const list = ranking[S.n];
     S.seats.forEach((t, i) => { if (t !== CPU) list.push({ name: nm(i), pts: S.pts[i], t: g }); });
     list.sort((a, b) => b.pts - a.pts || a.t - b.t); ranking[S.n] = list.slice(0, 20); saveRank();
@@ -337,7 +347,7 @@ function Room(id) {
     if (a.a === 'opt') {
       if (R.toks[0] === tok && (!S || S.phase === 'over')) {
         const o = R.opt;
-        if (a.k === 'n' && (a.v === 3 || a.v === 4)) o.n = a.v; else if (a.k === 'g' && (a.v === 'e' || a.v === 'h')) o.g = a.v;
+        if (a.k === 'n' && (a.v === 3 || a.v === 4)) o.n = a.v; else if (a.k === 'g' && (a.v === 'e' || a.v === 'h')) o.g = a.v; else if (a.k === 'm' && (a.v === 'n' || a.v === 'a')) o.m = a.v;
         R.pub();
       }
       return;
