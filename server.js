@@ -63,7 +63,7 @@ function Room(id) {
   const later = (f, ms) => { const g = S; setTimeout(() => { if (S === g) f(); }, ms); }; // 対局が中止・作り直されたら古いタイマーは捨てる
   const nm = s => R.names[S.seats[s]] || (S.seats[s] === CPU ? 'CPU' + (s + 1) : '席' + (s + 1));
   const mz = s => S.melds[s].every(m => m.k === 'ankan');
-  const canR = s => !S.riichi[s] && mz(s) && S.pts[s] >= 1000;
+  const canR = s => !S.riichi[s] && mz(s); // とびなし：持ち点が足りなくても、マイナスでもリーチできる
   const kanOk = () => S.kans < 4 && W.length > 0;
   const waits = h => { const r = []; for (let t = 1; t <= 9; t++) if (win(h.concat(t))) r.push(t); return r; };
   const canRon = (s, t) => {
@@ -324,10 +324,11 @@ function Room(id) {
     return `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${aoten ? `${fu}符${han}翻　` : ym.length ? '' : `合計${han}翻　`}${aoten ? (kind === 'ron' ? base : tot).toLocaleString('en-US') : kind === 'ron' ? base : tot}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}`;
   }
   function chombo(seat, why) {
-    const d = seat === S.dealer, B = d ? 48000 : 32000, aq = Math.ceil(B / 3 / 100) * 100, dq = Math.ceil(B / 2 / 100) * 100, cq = Math.ceil(B / 4 / 100) * 100; let T = 0;
+    const d = seat === S.dealer, ao = S.opt.m === 'a', B = d ? 48000 : 32000, bs = 30 * Math.pow(2, 15), // 青天井では13翻30符の役満と同じ額
+      aq = ao ? Math.ceil(bs * 2 / 100) * 100 : Math.ceil(B / 3 / 100) * 100, dq = ao ? Math.ceil(bs * 2 / 100) * 100 : Math.ceil(B / 2 / 100) * 100, cq = ao ? Math.ceil(bs / 100) * 100 : Math.ceil(B / 4 / 100) * 100; let T = 0;
     for (let o = 0; o < S.n; o++) if (o !== seat) { const g = d ? aq : o === S.dealer ? dq : cq; S.pts[o] += g; S.pts[seat] -= g; T += g; }
     S.phase = 'end'; S.wait = [];
-    S.res = `${nm(seat)}がチョンボ！${why ? `（${why}）` : ''}役満罰符（${T}点）　この局をやり直します`;
+    S.res = `${nm(seat)}がチョンボ！${why ? `（${why}）` : ''}役満罰符（${ao ? T.toLocaleString('en-US') : T}点）　この局をやり直します`;
     R.pub(); later(() => next(false), 7000);
   }
   function recordRank() { // 半荘戦が最後まで終わったときだけ、人間の最終持ち点を記録（名前はこの時点のもの）
