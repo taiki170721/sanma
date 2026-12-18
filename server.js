@@ -150,7 +150,7 @@ function Room(id) {
       if (s === seat) continue;
       const ron = canRon(s, t);
       if (S.seats[s] === CPU) claims[s] = ron ? 'ron' : 'pass';
-      else if ((ron || canPon(s, t) || canKan(s, t)) && R.cl.has(S.seats[s])) S.wait.push(s); else claims[s] = 'pass';
+      else if (R.cl.has(S.seats[s])) S.wait.push(s); else claims[s] = 'pass'; // 何もできない人も必ず止める（止まるかどうかで和了が分からないように）
     }
     S.msg = `${nm(seat)}が${rii ? 'リーチ！' : ''}${t}索を切りました`;
     if (!S.wait.length) { R.pub(); later(resolve, 400); return; }
@@ -159,6 +159,7 @@ function Room(id) {
   function claimAct(seat, a) {
     if (S.phase !== 'claim' || !S.wait.includes(seat)) return;
     const t = S.last.t;
+    if ((a === 'pon' || a === 'kan') && (S.last.kk || (a === 'pon' ? !canPon(seat, t) : !canKan(seat, t)))) { chombo(seat, `できない${a === 'pon' ? 'ポン' : 'カン'}を押した`); return; }
     if (S.last.kk && a !== 'pass' && a !== 'ron') return;
     if (a === 'ron' && !canRon(seat, t)) return;
     if (a === 'pon' && !canPon(seat, t)) return;
@@ -201,7 +202,7 @@ function Room(id) {
       if (s === seat) continue;
       const ron = canRon(s, t);
       if (S.seats[s] === CPU) claims[s] = ron ? 'ron' : 'pass';
-      else if (ron && R.cl.has(S.seats[s])) S.wait.push(s); else claims[s] = 'pass';
+      else if (R.cl.has(S.seats[s])) S.wait.push(s); else claims[s] = 'pass';
     }
     if (!S.wait.length) { resolve(); return; }
     R.pub();
@@ -210,7 +211,7 @@ function Room(id) {
     const h = S.hands[seat];
     if (S.phase === 'discard' && S.turn === seat && S.drawn && win(h)) doWin(seat, 'tsumo');
     else if (S.phase === 'claim' && S.last.from !== seat && win(h.concat(S.last.t))) {
-      if (canRon(seat, S.last.t)) claimAct(seat, 'ron'); else { S.msg = `${nm(seat)}はフリテンのためロンできません`; R.pub(); }
+      if (canRon(seat, S.last.t)) claimAct(seat, 'ron'); else chombo(seat, 'フリテンなのに和了');
     } else if (S.phase === 'discard' || S.phase === 'claim') chombo(seat);
   }
   function yakuOf(seat, kind, hand, ms, wt, menzen, c, all) { // 通常役（ドラ除く）。解釈が複数あるときは翻数最大のもの
@@ -311,11 +312,11 @@ function Room(id) {
     const potGot = first ? S.pot : 0; S.pts[seat] += got + potGot; if (first) S.pot = 0;
     return `${nm(seat)}の${kind === 'ron' ? 'ロン' : 'ツモ'}和了　${parts.join('、')}　${ym.length ? '' : `合計${han}翻　`}${kind === 'ron' ? base : tot}点${ts}${bonus ? `＋${S.honba}本場${bonus}点` : ''}${potGot ? `（供託${potGot}点を獲得）` : ''}`;
   }
-  function chombo(seat) {
+  function chombo(seat, why) {
     const d = seat === S.dealer, B = d ? 48000 : 32000, aq = Math.ceil(B / 3 / 100) * 100, dq = Math.ceil(B / 2 / 100) * 100, cq = Math.ceil(B / 4 / 100) * 100; let T = 0;
     for (let o = 0; o < S.n; o++) if (o !== seat) { const g = d ? aq : o === S.dealer ? dq : cq; S.pts[o] += g; S.pts[seat] -= g; T += g; }
     S.phase = 'end'; S.wait = [];
-    S.res = `${nm(seat)}がチョンボ！役満罰符（${T}点）　この局をやり直します`;
+    S.res = `${nm(seat)}がチョンボ！${why ? `（${why}）` : ''}役満罰符（${T}点）　この局をやり直します`;
     R.pub(); later(() => next(false), 7000);
   }
   function recordRank() { // 半荘戦が最後まで終わったときだけ、人間の最終持ち点を記録（名前はこの時点のもの）
