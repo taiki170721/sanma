@@ -300,8 +300,9 @@ function Room(id) {
     const parts = [], aoten = S.opt.m === 'a', c100 = x => Math.ceil(x / 100) * 100; let han = 0, base, fu = 30, basic = 0;
     if (ym.length) {
       const m = ym.reduce((x, y) => x + y[1], 0); base = 32000 * m; han = 13 * m;
-      ym.forEach(y => parts.push(y[0] + (y[1] > 1 ? '（ダブル役満）' : '（役満）')));
-    } else {
+      ym.forEach(y => parts.push(y[0] + `（${y[1] > 1 ? 'ダブル役満' : '役満'}${aoten ? ` ${13 * y[1]}翻` : ''}）`));
+    }
+    if (!ym.length || aoten) { // 通常計算では役満が優先。青天井では役満に通常役・ドラ・リーチなども複合して翻を足す
       const dc = ids => ids.reduce((a, i) => a + cnt(all, i % 9 + 1), 0);
       const dora = dc(S.ind), ura = S.riichi[seat] ? dc(D.slice(5, 6 + S.kans)) : 0;
       const yl = yakuOf(seat, kind, hand, ms, wt, menzen, c, all); fu = yl.fu; yl.forEach(y => { han += y[1]; parts.push(`${y[0]} ${y[1]}翻`); });
@@ -309,7 +310,7 @@ function Room(id) {
       if (ura) { han += ura; parts.push(`裏ドラ ${ura}翻`); }
       base = han >= 13 ? 32000 : han >= 11 ? 24000 : han >= 8 ? 16000 : han >= 6 ? 12000 : 8000;
     }
-    if (aoten) { if (ym.length) fu = yakuOf(seat, kind, hand, ms, wt, menzen, c, all, true).fu; basic = fu * Math.pow(2, han + 2); base = c100(basic * (seat === S.dealer ? 6 : 4)); } // 青天井：符×2^(翻+2)、上限なし
+    if (aoten) { basic = fu * Math.pow(2, han + 2); base = c100(basic * (seat === S.dealer ? 6 : 4)); } // 青天井：符×2^(翻+2)、上限なし
     if (seat === S.dealer && !aoten) base *= 1.5;
     // 本場：ロンは300点、ツモは払う人が100点ずつ（3人なら合計200点＝自摸損）
     const pb = 100 * S.honba, bonus = kind === 'ron' ? (first ? 300 * S.honba : 0) : pb * (S.n - 1), ren = seat === S.dealer; let got = 0, ts = '', tot = 0;
